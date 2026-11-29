@@ -151,6 +151,7 @@
     for (const k of ['bits', 'coins', 'subs', 'gifts', 'viewers', 'cost', 'money', 'moneyText', 'thing']) if (e[k] != null && e[k] !== '') item[k] = e[k];
     list.unshift(item);
     if (MCH.recap) MCH.recap.onEvent(a, item);
+    if (MCH.motion && (['gifts', 'subs', 'raids'].includes(item.kind) || item.big)) MCH.motion.alert();
     const from = now - days() * 86400000;
     list = list.filter((x) => x.at > from).slice(0, 600);
     save();

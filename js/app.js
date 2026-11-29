@@ -1002,6 +1002,8 @@
     for (const k of ['viewers', 'total']) root.setProperty('--stat-' + k, theme ? theme.num : MCH.look.statColor(settings.colors, k));
     // A gradient or see-through theme shows through the chat.
     if (theme && (theme.bgMode === 'gradient' || theme.fx.glass)) root.setProperty('--chat-bg', 'transparent');
+    // A moving theme shows through a light shade, so chat stays easy to read.
+    else if (theme && document.body.classList.contains('fx-motion')) root.setProperty('--chat-bg', 'color-mix(in srgb, ' + theme.bg + ' 38%, transparent)');
     root.setProperty('--chat-font', '"' + (theme && theme.font ? theme.font : settings.font) + '", "Segoe UI", sans-serif');
     document.body.style.fontFamily = theme && theme.font ? '"' + theme.font + '", "Segoe UI", sans-serif' : '';
     root.setProperty('--chat-size', settings.size + 'px');

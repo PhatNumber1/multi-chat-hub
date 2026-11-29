@@ -13,7 +13,7 @@
     names: { twitch: '#bf94ff', tiktok: '#4dd0e1', youtube: '#ff8a80', kick: '#7ee06a' },
     bgMode: 'solid', g1: '#4c1d95', g2: '#0e7490', g3: '#831843', see: 0,
     radius: 8, density: 'cozy', font: '', nameStyle: 'bold', nameMode: 'platform',
-    fx: { glass: false, glow: false, bubbles: false, scan: false, stripes: false, neon: false },
+    fx: { glass: false, glow: false, bubbles: false, scan: false, stripes: false, neon: false }, motion: '',
   };
   const BUILT = {
     classic: { name: 'Classic', kind: 'Your colors' },
@@ -30,6 +30,16 @@
       names: { twitch: '#b26bff', tiktok: '#00f0ff', youtube: '#ff4d4d', kick: '#66ff00' }, radius: 2, font: 'Consolas', nameStyle: 'caps', fx: { glow: true, scan: true, neon: true } },
     daylight: { name: 'Daylight', kind: 'Light', bg: '#f6f3ee', box: '#ffffff', field: '#ece7df', line: '#ddd5c9', text: '#24211d', dim: '#6f675c', accent: '#5b4bd6', accent2: '#c2610c', live: '#dc2626', mod: '#059669', num: '#24211d', onAccent: '#ffffff',
       names: { twitch: '#7c3aed', tiktok: '#0e7490', youtube: '#dc2626', kick: '#4d7c0f' }, radius: 10 },
+    spotlight: { name: 'Spotlight', kind: 'Moving', bg: '#0c0c10', box: '#17171f', field: '#08080b', line: '#2c2c3a', text: '#f2f2f7', dim: '#a2a2b6', accent: '#fbbf24', accent2: '#f472b6', live: '#fb7185', mod: '#fde68a', num: '#fde68a', onAccent: '#1a1000',
+      names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#bef264' }, see: 28, radius: 10, motion: 'spotlight' },
+    galaxy: { name: 'Galaxy', kind: 'Moving', bg: '#05060f', box: '#10122a', field: '#04050c', line: '#2a2f63', text: '#eef0ff', dim: '#a3a9d8', accent: '#8b5cf6', accent2: '#facc15', live: '#f472b6', mod: '#a5b4fc', num: '#e0d4ff', onAccent: '#ffffff',
+      names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#bef264' }, g1: '#4c1d95', g2: '#1e3a8a', g3: '#831843', see: 38, radius: 12, motion: 'galaxy', fx: { glass: true } },
+    lava: { name: 'Lava Lamp', kind: 'Moving', bg: '#12071a', box: '#24112e', field: '#12071a', line: '#5a2c74', text: '#fff0fb', dim: '#d6b2dc', accent: '#ff4fa3', accent2: '#ffb347', live: '#ff6b6b', mod: '#ffb347', num: '#ffe0f0', onAccent: '#2a0016',
+      names: { twitch: '#d8b4fe', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#d9f99d' }, g1: '#ff8a3d', g2: '#8b5cf6', g3: '#f43f5e', see: 45, radius: 16, motion: 'lava', fx: { glass: true } },
+    synth: { name: 'Synthwave', kind: 'Moving', bg: '#0d0221', box: '#1a0b3a', field: '#090218', line: '#7b2fbf', text: '#fdf4ff', dim: '#cfa8f0', accent: '#ff2bd6', accent2: '#00e5ff', live: '#ff4d6d', mod: '#00e5ff', num: '#7ff6ff', onAccent: '#ffffff',
+      names: { twitch: '#d8b4fe', tiktok: '#00e5ff', youtube: '#ff8fab', kick: '#a3ff7a' }, see: 34, radius: 6, motion: 'synth', fx: { neon: true } },
+    fireflies: { name: 'Fireflies', kind: 'Moving', bg: '#06110c', box: '#0f2119', field: '#06110c', line: '#24473a', text: '#eaf7ee', dim: '#9ec2ad', accent: '#d9f99d', accent2: '#fde68a', live: '#fb7185', mod: '#86efac', num: '#ecfccb', onAccent: '#0b1a0f',
+      names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#d9f99d' }, g1: '#14532d', see: 38, radius: 12, motion: 'fireflies' },
     mine: { name: 'My theme', kind: 'Theme studio' },
   };
   const IDS = Object.keys(BUILT);
@@ -58,6 +68,7 @@
     if (!['compact', 'cozy', 'roomy'].includes(out.density)) out.density = 'cozy';
     if (!(out.font in FONTS)) out.font = '';
     if (!['bold', 'caps', 'plain'].includes(out.nameStyle)) out.nameStyle = 'bold';
+    if (!['', 'spotlight', 'galaxy', 'lava', 'synth', 'fireflies'].includes(out.motion)) out.motion = '';
     if (!['platform', 'theme', 'own'].includes(out.nameMode)) out.nameMode = 'platform';
     return out;
   }
@@ -81,7 +92,7 @@
   function apply() {
     const id = shown = active(), root = document.documentElement.style, body = document.body.classList;
     for (const c of CLASSES) body.remove(c);
-    if (id === 'classic' || !BUILT[id]) { for (const v of VARS) root.removeProperty(v); return null; }
+    if (id === 'classic' || !BUILT[id]) { for (const v of VARS) root.removeProperty(v); if (MCH.motion) MCH.motion.set(''); return null; }
     const t = spec(id), light = lum(t.bg) > 0.4, toward = light ? '#000000' : '#ffffff';
     const set = (k, v) => root.setProperty(k, v);
     set('--bg', t.bg); set('--field', t.field); set('--line', t.line); set('--text', t.text); set('--hi', t.text); set('--dim', t.dim);
@@ -101,6 +112,7 @@
     if (t.nameStyle !== 'bold') body.add('names-' + t.nameStyle);
     if (t.density !== 'cozy') body.add('dense-' + t.density);
     if (t.radius !== 8) body.add('corners');
+    if (MCH.motion) MCH.motion.set(t.motion, t);
     return t;
   }
   // The chat colors to use: the theme's, or your own under Classic.
@@ -155,6 +167,12 @@
     s.addEventListener('change', () => { settings.themeLive = s.value; MCH.saveSettings(); MCH.app.applyLook(); });
     return el('label', { class: 'pickRow' }, el('span', {}, 'While I am live'), s);
   }
+  // Moving themes can be calmed down to a still background, for a slow PC or less distraction.
+  function motionRow() {
+    const c = el('input', { type: 'checkbox', checked: settings.themeMotion !== false });
+    c.addEventListener('change', () => { settings.themeMotion = c.checked; MCH.saveSettings(); MCH.app.applyLook(); });
+    return el('label', { class: 'check' }, c, 'Moving effects in moving themes (Spotlight, Galaxy, Lava Lamp, Synthwave, Fireflies)');
+  }
   function cards() {
     return el('div', { class: 'thCards' }, ...IDS.map((id) => {
       const t = id === 'classic' ? Object.assign({}, BASE, { bg: settings.colors.bg, text: settings.colors.text }) : spec(id);
@@ -168,7 +186,7 @@
   function section() {
     return MCH.app.section('Themes',
       el('p', { class: 'dim' }, 'Click one and the whole dock changes. Classic uses your own colors below. The palette button at the top switches too, without opening Settings.'),
-      cards(), liveRow(),
+      cards(), liveRow(), motionRow(),
       el('p', { class: 'dim' }, 'Switches when any account goes live, and back when none is.'),
       el('div', { class: 'row left' }, el('button', { type: 'button', class: 'primary', on: { click: openStudio } }, 'Open Theme studio')));
   }
@@ -241,6 +259,7 @@
           color('Mod highlight', () => s.mod, (x, v) => { x.mod = v; })),
         el('div', { class: 'stCard' }, el('h3', {}, 'Shape and text'),
           range('Corners', 'radius', 0, 18, ' px'), seg('Spacing', 'density', { compact: 'Compact', cozy: 'Cozy', roomy: 'Roomy' }),
+          seg('Moving background', 'motion', { '': 'None', spotlight: 'Spotlight', galaxy: 'Galaxy', lava: 'Lava', synth: 'Synthwave', fireflies: 'Fireflies' }),
           seg('Font', 'font', FONTS), seg('Names', 'nameStyle', { bold: 'Bold', caps: 'CAPS', plain: 'Plain' }), range('Box see-through', 'see', 0, 70, '%')),
         el('div', { class: 'stCard' }, el('h3', {}, 'Effects'),
           toggle('Frosted glass boxes', 'glass'), toggle('Glow on big alerts', 'glow'), toggle('Chat bubbles', 'bubbles'),

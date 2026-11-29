@@ -2,14 +2,14 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.13.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.14.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.13.0.exe` from the Releases page and follow the steps.
+2. Run `MultiChatHub-Setup-0.14.0.exe` from the Releases page and follow the steps.
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
@@ -130,10 +130,16 @@ The **palette button** at the top changes the whole dock in one click, even mid-
 | Aurora Glass | A gradient sky, frosted see-through boxes, chat bubbles and glowing big alerts |
 | Retro Arcade | Neon borders, glowing numbers, scanlines, square corners and a mono font |
 | Daylight | A light theme for daytime |
+| Spotlight (moving) | A warm light that follows your mouse |
+| Galaxy (moving) | Twinkling stars, shooting stars and a sparkle trail behind your mouse |
+| Lava Lamp (moving) | Glowing blobs that float behind glass and lean toward your mouse |
+| Synthwave (moving) | A striped sun and a rolling neon grid; your mouse steers the horizon |
+| Fireflies (moving) | Fireflies that wander and gather around your mouse |
 | My theme | Your own, made in the Theme studio |
 
 - **Theme studio:** every color, a solid or gradient background, corners, spacing, font, name style, box see-through, and effects (frosted glass, glow, chat bubbles, neon borders, scanlines, shaded lines). Start from any theme. The dock changes as you go.
 - **Share codes:** copy a theme as one line starting `MCH-THEME:` and paste one in. It holds only colors and choices.
+- **Moving themes** sit behind the chat and react to gifts, subs and raids. They draw about 30 times a second, stop while the dock is hidden, and can be turned off in **Themes** (the theme stays, without the motion). The Theme studio can add any of the five to My theme.
 - **While live:** pick a theme to switch to when any account goes live, and back when none is.
 
 ## Settings

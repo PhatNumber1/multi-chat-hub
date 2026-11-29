@@ -7,6 +7,11 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.14.0:
+
+- **Five moving themes:** Spotlight, Galaxy, Lava Lamp, Synthwave and Fireflies. They follow your mouse and react to gifts, subs and raids.
+- **Moving effects** can be switched off in Settings > Colors and text > Themes, and My theme can use any of the five.
+
 New in 0.13.0:
 
 - **Themes:** Neon Night, Ember, Forest, Aurora Glass, Retro Arcade and Daylight, plus your own Classic colors.
