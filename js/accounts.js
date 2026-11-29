@@ -124,6 +124,7 @@
 
   /* ---------- Twitch sign-in ---------- */
 
+  let twitchOwn = false;
   function cancel() { if (login) login.cancelled = true; login = null; }
   function twitchSignIn(id) {
     if (login && login.code) {
@@ -133,17 +134,23 @@
         el('p', { class: 'dim' }, 'To add a different Twitch account, log in to that account in your browser first.'),
         el('div', { class: 'row left' }, button('Copy link', async () => toast(await MCH.copy(login.uri) ? 'Link copied' : 'Could not copy')), button('Cancel', () => { cancel(); renderPanel(); }))];
     }
-    const box = el('input', { type: 'text', value: settings.twitchClientId || MCH.twitchClientId, placeholder: 'Twitch Client ID', 'aria-label': 'Twitch Client ID', spellcheck: false });
+    const own = !MCH.twitchClientId || (!!settings.twitchClientId && settings.twitchClientId !== MCH.twitchClientId) || twitchOwn;
+    const box = el('input', { type: 'text', value: settings.twitchClientId || '', placeholder: 'Twitch Client ID', 'aria-label': 'Twitch Client ID', spellcheck: false });
     box.addEventListener('change', () => { settings.twitchClientId = box.value.trim(); save(); });
     const busy = login && !login.error;
-    const b = button(busy ? 'Contacting Twitch…' : 'Sign in to Twitch', () => signIn(box.value.trim(), id), 'primary');
+    const b = button(busy ? 'Contacting Twitch…' : 'Sign in to Twitch', () => signIn(own ? box.value.trim() || MCH.twitchClientId : MCH.twitchClientId, id), 'primary');
     b.disabled = !!busy;
-    return [el('label', {}, 'Client ID of a Twitch app with client type Public', box), login && login.error ? el('p', { class: 'warn' }, login.error) : '', el('div', { class: 'row left' }, b)];
+    const mine = own
+      ? [el('label', {}, 'Your own Client ID (a Twitch app with client type Public)', box),
+        MCH.twitchClientId ? el('p', { class: 'dim' }, button('Use the built-in one', () => { settings.twitchClientId = ''; twitchOwn = false; save(); renderPanel(); }, 'link')) : '']
+      : [el('p', { class: 'dim' }, 'One click: Twitch shows a code, you enter it at twitch.tv/activate and choose Authorize.'),
+        el('p', { class: 'dim' }, button('Use my own Client ID', () => { twitchOwn = true; renderPanel(); }, 'link'))];
+    return [login && login.error ? el('p', { class: 'warn' }, login.error) : '', el('div', { class: 'row left' }, b), ...mine];
   }
   // id: the account to sign in again, or null for a new one.
   async function signIn(clientId, id) {
     if (!clientId) { toast('Paste your Twitch Client ID first.'); return; }
-    settings.twitchClientId = clientId;
+    if (clientId !== MCH.twitchClientId) settings.twitchClientId = clientId;
     save();
     cancel();
     const mine = login = { cancelled: false };
@@ -196,6 +203,11 @@
     const kids = [head(title, logo(c.platform))];
     kids.push(el('p', { class: a && a.status === 'error' ? 'warn' : 'dim', id: 'acctNote' }, info.name + '. ' + (a ? a.note : 'Turned off') + '.'));
     if (!link && MCH.conn) kids.push(MCH.conn.light(c.id));
+    // A missing key says where to get one and where to paste it, right away.
+    if (info.kind === 'key' && a && a.status === 'error' && /^Add your/.test(a.note || '')) {
+      kids.push(el('div', { class: 'keyNeeded' }, el('p', {}, 'Every ' + info.name + ' account here shares one key. Copy yours from ' + (c.platform === 'tiktok' ? 'Euler Stream' : 'Google Cloud') + ', paste it in the ' + info.key + ' box below and choose Save key.'),
+        el('div', { class: 'row left' }, button('Get your free key', () => window.open(KEY_PAGE[c.platform], '_blank', 'noopener'), 'primary'), button('Paste it below', () => { const k = document.querySelector('#panel input[type=password]'); if (k) { k.scrollIntoView({ block: 'center' }); k.focus(); } }))));
+    }
 
     if (!demo && info.kind === 'signin' && a instanceof StillAccount) kids.push(...twitchSignIn(c.id));
     const tick = (text, key, after) => {
@@ -222,6 +234,9 @@
     }
     kids.push(el('h3', {}, 'This account'), el('div', { class: 'card' }, ...card));
 
+    // The places on each platform that go with this account: its page, its dashboard, where to get its key.
+    const places = linksFor(c, a);
+    if (places.length) kids.push(el('h3', {}, 'Links'), el('div', { class: 'card acctLinks' }, ...places.map(([t, u, n]) => el('button', { type: 'button', class: 'linkBtn', title: u, on: { click: () => window.open(u, '_blank', 'noopener') } }, MCH.icon('popout'), el('span', {}, t, n ? el('small', {}, n) : '')))));
     if (!demo && info.kind !== 'signin') {
       const ch = el('input', { type: 'text', value: c.channel, maxLength: 300, spellcheck: false, 'aria-label': 'Channel' });
       ch.addEventListener('change', () => {
@@ -235,7 +250,7 @@
       const more = [el('label', {}, link ? 'Link' : 'Channel', ch)];
       if (info.kind === 'key') {
         const key = el('input', { type: 'password', placeholder: 'Paste to replace your key', autocomplete: 'off', 'aria-label': info.key });
-        more.push(el('label', {}, info.key, key), el('div', { class: 'row left' }, button('Save key', async () => {
+        more.push(el('label', {}, info.key, key), el('p', { class: 'dim keyHelp' }, info.how + ' ', el('a', { href: KEY_PAGE[c.platform], on: { click: (e) => { e.preventDefault(); window.open(KEY_PAGE[c.platform], '_blank', 'noopener'); } } }, 'Get your free key')), el('div', { class: 'row left' }, button('Save key', async () => {
           if (!key.value.trim()) { toast('Paste the key first.'); return; }
           await MCH.secrets.set(keyName(c.platform), key.value.trim());
           for (const x of settings.accounts) if (x.platform === c.platform && x.on) connect(x);
@@ -265,6 +280,39 @@
       kids.push(el('div', { class: 'row left' }, up, down, info.kind === 'signin' && a && !(a instanceof StillAccount) ? button('Sign out', () => signOut(c)) : '', button('Remove account', () => remove(c), 'danger')));
     }
     return kids;
+  }
+  const KEY_PAGE = { tiktok: 'https://www.eulerstream.com/dashboard', youtube: 'https://console.cloud.google.com/apis/credentials' };
+  function linksFor(c, a) {
+    const ch = (c.channel || '').trim(), enc = encodeURIComponent;
+    switch (c.platform) {
+      case 'twitch': {
+        const login = (a && a.user && a.user.login) || ch.toLowerCase();
+        return [
+          ...(login ? [['Your Twitch channel', 'https://www.twitch.tv/' + enc(login)], ['Creator Dashboard', 'https://dashboard.twitch.tv/u/' + enc(login) + '/home', 'Stats, ads, rewards and settings'], ['Stream Manager', 'https://dashboard.twitch.tv/u/' + enc(login) + '/stream-manager']] : []),
+          ['Your Twitch app (Client ID)', 'https://dev.twitch.tv/console/apps', 'Only needed if you use your own Client ID'],
+        ];
+      }
+      case 'tiktok': return [
+        ...(ch ? [['Your TikTok profile', 'https://www.tiktok.com/@' + enc(ch)]] : []),
+        ['TikTok LIVE Producer', 'https://livecenter.tiktok.com/producer', 'Stream key, LIVE settings, ban and mute'],
+        ['Euler Stream dashboard', KEY_PAGE.tiktok, 'Your free key and its limits'],
+      ];
+      case 'youtube': {
+        const t = MCH.platforms.youtubeTarget(ch) || {};
+        const page = t.video ? 'https://www.youtube.com/watch?v=' + enc(t.video) : t.channel ? 'https://www.youtube.com/channel/' + enc(t.channel) : t.handle ? 'https://www.youtube.com/' + enc(t.handle) : '';
+        return [
+          ...(page ? [['Your YouTube channel', page]] : []),
+          ['YouTube Studio', 'https://studio.youtube.com/', 'Go live, stream settings and chat'],
+          ['Google Cloud keys', KEY_PAGE.youtube, 'Make or copy your YouTube API key'],
+          ['Turn on YouTube Data API', MCH.platforms.INFO.youtube.get, 'Needed once for the key to work'],
+        ];
+      }
+      case 'kick': return [
+        ...(ch ? [['Your Kick channel', 'https://kick.com/' + enc(ch.toLowerCase().replace(/_/g, '-'))]] : []),
+        ['Kick dashboard', 'https://dashboard.kick.com/', 'Stream key and stream settings'],
+      ];
+    }
+    return [];
   }
   async function signOut(c) {
     disconnect(c.id);

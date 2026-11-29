@@ -7,7 +7,15 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
-New since 0.7.0:
+New in 0.12.0:
+
+- **One-click Twitch sign-in:** no Client ID to make or paste. Your own is still an option.
+- **Chat history:** chat is still there after OBS restarts, and search finds past streams with their date.
+- **Stream recap** after every stream: viewers, chat, followers, subs, gifts and top supporters, per account.
+- **Settings** in four groups with a page row, the parts of each page at the top, and Previous / Next.
+- **Links** to the right pages in each account's settings.
+
+Since 0.7.0:
 
 - **The top:** all accounts together, then each account's own numbers (Twitch, TikTok, Kick and YouTube), in one of four layouts.
 - **Chat like Twitch's:** real badges, pinned messages with a chosen time or kept pinned, newest at the bottom or the top, a word filter, working links and a background per chat.
@@ -16,6 +24,6 @@ New since 0.7.0:
 - **Tabs:** Stream info, Commands (with StreamElements) and Quick Actions in Twitch's style. Reorder and rename them.
 - **TikTok:** a LIVE panel with every number, followers while offline, and Ban or Mute through LIVE Producer.
 - **Go Live:** Reconnect puts OBS and every account back in one click, and Ads has a length slider and snooze.
-- **Raid Random** built in, the viewer card, Stats mode, and Settings in eight pages with search.
+- **Raid Random** built in, the viewer card and Stats mode.
 
 These have been tested on pretend data, not on a real stream yet.

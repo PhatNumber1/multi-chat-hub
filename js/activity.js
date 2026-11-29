@@ -150,6 +150,7 @@
     const item = { id: e.id || '', acct: a.id, platform: a.platform, from: label(a), kind: e.kind, who: e.who, login: e.login || '', userId: e.userId || '', text: e.text, note: e.note || '', n: e.n || 0, big: !!e.big, at: now };
     for (const k of ['bits', 'coins', 'subs', 'gifts', 'viewers', 'cost', 'money', 'moneyText', 'thing']) if (e[k] != null && e[k] !== '') item[k] = e[k];
     list.unshift(item);
+    if (MCH.recap) MCH.recap.onEvent(a, item);
     const from = now - days() * 86400000;
     list = list.filter((x) => x.at > from).slice(0, 600);
     save();
@@ -187,7 +188,7 @@
     };
   }
   // Ranked by roughly what each gave, in dollars, so bits, diamonds and subs compare.
-  function supporters(t) {
+  function supporters(t, n) {
     const by = new Map();
     for (const e of t) {
       if (!['gifts', 'subs', 'raids'].includes(e.kind) || e.who === 'Someone') continue;
@@ -198,7 +199,7 @@
       }
       by.set(k, p);
     }
-    return [...by.values()].filter((p) => p.score > 0).sort((x, y) => y.score - x.score).slice(0, 3).map((p) => ({ ...p,
+    return [...by.values()].filter((p) => p.score > 0).sort((x, y) => y.score - x.score).slice(0, n || 3).map((p) => ({ ...p,
       what: [p.bits && short(p.bits) + ' bits', p.coins && short(p.coins) + ' diamonds', p.subs && (p.subs === 1 ? '1 sub' : p.subs + ' subs'), p.money && '$' + p.money.toFixed(2), p.gifts && !p.coins && !p.bits && !p.money && p.gifts + ' gifts', p.raid && 'raid with ' + p.raid].filter(Boolean).join(' · ') }));
   }
 
@@ -317,7 +318,7 @@
     const chip = (k, t, n) => { const b = el('button', { type: 'button', class: 'actFilter' + (kindOnly === k ? ' sel' : ''), on: { click: () => { kindOnly = k; draw(true); } } }, k && KINDS[k] ? MCH.icon(KINDS[k][0]) : '', t, el('i', {}, String(n))); b.setAttribute('aria-pressed', String(kindOnly === k)); return b; };
     kids.push(el('div', { class: 'actBar' }, chip('', 'All', base.length), ...Object.keys(CHIP).filter((k) => counts[k]).map((k) => chip(k, CHIP[k], counts[k])),
       el('span', { class: 'actTools' }, ...(settings.actTotals ? [] : pull), tool(settings.actSound ? 'vol' : 'volOff', settings.actSound ? 'Sound is on' : 'Sound is off', () => { settings.actSound = !settings.actSound; MCH.saveSettings(); if (settings.actSound) play(true); draw(true); }, settings.actSound),
-        tool('trash', 'Clear the feed', clearAll), tool(paused ? 'play' : 'pause', paused ? 'Show new alerts again' : 'Hold new alerts while you read', () => { paused = !paused; held = 0; draw(true); }, paused), tool('gear', 'Activity settings', () => openPanel('Activity look')))));
+        MCH.recap && !alone ? tool('line', 'Stream recaps', () => MCH.recap.open()) : '', tool('trash', 'Clear the feed', clearAll), tool(paused ? 'play' : 'pause', paused ? 'Show new alerts again' : 'Hold new alerts while you read', () => { paused = !paused; held = 0; draw(true); }, paused), tool('gear', 'Activity settings', () => openPanel('Activity look')))));
     const box = el('input', { type: 'search', class: 'actFind', placeholder: 'Find a name or message', value: find, 'aria-label': 'Find in activity', spellcheck: false });
     box.addEventListener('input', () => { find = box.value; draw(true); const f = view.querySelector('.actFind'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
     const ids = [...new Set(list.map((e) => e.acct))];
@@ -411,7 +412,7 @@
     return alone ? el('div', { class: 'actSettings' }, look, what, bigS, quick, sound, keepS) : [look, what, bigS, quick, sound, keepS];
   }
   list = read();
-  MCH.activity = { add, draw, reset, settingsSection, KINDS, sync, play, isBig, seen: () => draw(true) };
+  MCH.activity = { add, draw, reset, settingsSection, KINDS, sync, play, isBig, supporters, seen: () => draw(true) };
   setInterval(() => { if (!view.hidden) draw(); }, 5000);
   new ResizeObserver(() => { view.classList.toggle('tight', view.clientHeight < 560); view.classList.toggle('tighter', view.clientHeight < 380); }).observe(view);
   draw();

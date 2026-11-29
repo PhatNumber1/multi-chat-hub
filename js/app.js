@@ -152,7 +152,19 @@
     if (MCH.activity) MCH.activity.reset();
     if (MCH.pins) MCH.pins.reset();
     if (settings.demo) { add(new MCH.DemoAccount(emit)); add(new MCH.DemoAccount(emit, 'tiktok')); return; }
+    restoreOld(mine);
     await MCH.accounts.connectAll(() => mine === booting && !settings.demo);
+  }
+  // Chat from before OBS restarted, read-only and dimmed, above the new messages.
+  let restored = false;
+  async function restoreOld(mine) {
+    if (restored || !settings.historyRestore || !MCH.history) return;
+    restored = true;
+    const list = await MCH.history.recent(60);
+    if (!list.length || mine !== booting || settings.demo) return;
+    const was = following;
+    chat.prepend(...MCH.history.rows(list), el('div', { class: 'oldDay now' }, 'Above: chat from before OBS restarted'));
+    if (was) toBottom();
   }
   // After an account's chat is switched on or off.
   function applyShown() {
@@ -172,6 +184,8 @@
 
   function queue(m) {
     m.seq = seq++;
+    if (MCH.history) MCH.history.add(m, nameColor(m));
+    if (MCH.recap) MCH.recap.onMessage(m);
     log.push(m);
     if (log.length > LOG_MAX + 1000) log.splice(0, log.length - LOG_MAX);
     logAccounts.set(MCH.search.accountKey(m.account), { platform: m.account.platform, name: m.account.name });
@@ -211,12 +225,13 @@
   }
   // Reading past either end of what is drawn brings in more of the log.
   function readOn() {
-    if (!log.length || !chat.firstElementChild) return;
-    const first = chat.firstElementChild.msg.seq - log[0].seq;
+    const top = chat.querySelector('.line');
+    if (!log.length || !top) return;
+    const first = top.msg.seq - log[0].seq;
     if (chat.scrollTop < 30 && first > 0 && chat.childElementCount < KEEP_PAUSED - CHUNK) {
       const rows = log.slice(Math.max(0, first - CHUNK), first).map(line);
       const h = chat.scrollHeight, t = chat.scrollTop;
-      chat.prepend(...rows);
+      top.before(...rows);
       chat.scrollTop = t + chat.scrollHeight - h;
       rows.forEach(markRow);
     } else if (detached && atBottom()) {
@@ -415,6 +430,19 @@
     query = MCH.search.parse(ran);
     results = query ? log.filter(isHit) : [];
     current = null;
+    past = [];
+    drawResults();
+    markAll();
+    findPast();
+  }
+  // Matches from past streams, kept on this PC. They sit above today's matches.
+  let past = [], pastAsk = 0;
+  async function findPast() {
+    const mine = ++pastAsk;
+    if (!query || !MCH.history || (settings.historyDays | 0) === 0) return;
+    const list = await MCH.history.find(query, filter(), 300);
+    if (mine !== pastAsk || sBar.hidden) return;
+    past = list;
     drawResults();
     markAll();
   }
@@ -424,8 +452,9 @@
     const at = results.indexOf(current);
     if (at >= 0 && at < end - SHOWN) end = Math.min(end, at + SHOWN / 2);
     drawn = results.slice(Math.max(0, end - SHOWN), end);
-    sList.replaceChildren(...drawn.map(resultRow));
-    sList.hidden = !drawn.length;
+    const old = past.length && (!drawn.length || drawn[0] === results[0]) ? [el('div', { class: 'oldDay head' }, 'Past streams'), ...MCH.history.rows(past, false), el('div', { class: 'oldDay now' }, results.length ? 'Since OBS opened' : 'Nothing since OBS opened')] : [];
+    sList.replaceChildren(...old, ...drawn.map(resultRow));
+    sList.hidden = !drawn.length && !old.length;
     const row = [...sList.children].find((r) => r.msg === current);
     if (row) row.scrollIntoView({ block: 'nearest' });
     else sList.scrollTop = sList.scrollHeight;
@@ -441,7 +470,8 @@
   }
   function showCount() {
     const i = results.indexOf(current), n = results.length.toLocaleString();
-    $('sCount').textContent = !query ? '' : !results.length ? 'No matches' : i < 0 ? n + ' found' : (i + 1).toLocaleString() + ' of ' + n;
+    const more = past.length ? ' · ' + (past.length >= 300 ? '300+' : past.length) + ' earlier' : '';
+    $('sCount').textContent = !query ? '' : !results.length ? (past.length ? 'None today' + more : 'No matches') : (i < 0 ? n + ' found' : (i + 1).toLocaleString() + ' of ' + n) + more;
     $('sUp').disabled = $('sDown').disabled = !results.length;
   }
 
@@ -459,7 +489,7 @@
       const added = fresh.map(resultRow);
       sList.append(...added);
       drawn.push(...fresh);
-      while (sList.childElementCount > SHOWN) { sList.firstElementChild.remove(); drawn.shift(); }
+      while (drawn.length > SHOWN) { sList.querySelector('.line').remove(); drawn.shift(); }
       sList.hidden = false;
       added.forEach(markRow);
       sList.scrollTop = sList.scrollHeight;
@@ -503,6 +533,8 @@
     sBar.hidden = sList.hidden = true;
     query = current = null;
     results = [];
+    past = [];
+    pastAsk++;
     drawn = [];
     sList.replaceChildren();
     markAll();
@@ -740,17 +772,22 @@
   }
   // Settings: a home page of groups, each opening its own page. A find box searches every page.
   let group = null, findText = '';
+  // [id, icon, title, what is in it, short name for the page row]
   const GROUPS = [
-    ['accounts', 'person', 'Accounts', 'Add and set up Twitch, TikTok, Kick and YouTube'],
-    ['layout', 'split', 'Layout and tabs', 'Top layout, tabs, what shows, clean and stats mode'],
-    ['look', 'pencil', 'Colors and text', 'Backgrounds, name colors, themes and font'],
-    ['chat', 'chat', 'Chat', 'Chat direction, word filter and links'],
-    ['alerts', 'bell', 'Alerts and numbers', 'Activity feed and the numbers each account shows'],
-    ['live', 'stream', 'Go Live, Raid and Ads', 'OBS outputs, Go Live buttons, Raid Random and ads'],
-    ['mod', 'shield', 'Moderation', 'Quick actions, viewer card and bans'],
-    ['about', 'help', 'Help and more', 'Demo chat, help and version'],
+    ['accounts', 'person', 'Accounts', 'Add and set up Twitch, TikTok, Kick and YouTube', 'Accounts'],
+    ['layout', 'split', 'Layout and tabs', 'The top, tabs, what shows, clean and stats mode', 'Layout'],
+    ['look', 'pencil', 'Colors and text', 'Backgrounds, name colors, themes and font', 'Colors'],
+    ['chat', 'chat', 'Chat', 'Direction, pinned messages, word filter and links', 'Chat'],
+    ['history', 'clock', 'History and recaps', 'Chat kept across restarts and stream recaps', 'History'],
+    ['alerts', 'bell', 'Activity and alerts', 'The Activity feed, big alerts, Thank buttons and sound', 'Activity'],
+    ['numbers', 'line', 'Numbers', 'The numbers each account shows at the top', 'Numbers'],
+    ['live', 'stream', 'Go Live, Raid and Ads', 'OBS outputs, Go Live buttons, Raid Random and ads', 'Go Live'],
+    ['mod', 'shield', 'Moderation', 'Quick actions, viewer card and bans', 'Moderation'],
+    ['about', 'help', 'Help and more', 'Demo chat, help and version', 'Help'],
   ];
-  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'alerts', 'Top layout': 'layout', 'TikTok numbers': 'alerts', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
+  // How the Settings home groups the pages.
+  const SHELVES = [['Your accounts', ['accounts']], ['How it looks', ['layout', 'look']], ['Chat', ['chat', 'history']], ['While you stream', ['alerts', 'numbers', 'live', 'mod']], ['', ['about']]];
+  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
   function wordFilterSection() {
     const box = el('textarea', { rows: 4, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from every account' }, settings.filterWords);
     box.addEventListener('change', () => { settings.filterWords = box.value; MCH.saveSettings(); renderPanel(); });
@@ -802,7 +839,6 @@
       }
       info.replaceChildren(...rows);
     }
-    if (tw.length) readSchedule();
     const runNow = el('button', { type: 'button', class: 'primary', on: { click: async () => {
       const live = tw.filter((a) => a.viewers != null);
       if (!live.length) { toast('Ads can only run while you are live on Twitch.'); return; }
@@ -811,9 +847,28 @@
       if (await MCH.app.act(() => a.commercial(settings.adLength), len(settings.adLength) + ' ad started')) readSchedule();
     } } }, 'Run ad now');
     const login = tw[0] && tw[0].user ? tw[0].user.login : '';
-    return section('Ads', el('label', { class: 'pickRow' }, el('span', {}, 'Ad length'), slide), el('p', { class: 'adLen' }, 'Ads you run yourself last ', val, '.'), el('div', { class: 'row left' }, runNow, el('button', { type: 'button', on: { click: readSchedule } }, 'Refresh')), info,
+    const s = section('Ads', el('label', { class: 'pickRow' }, el('span', {}, 'Ad length'), slide), el('p', { class: 'adLen' }, 'Ads you run yourself last ', val, '.'), el('div', { class: 'row left' }, runNow, el('button', { type: 'button', on: { click: readSchedule } }, 'Refresh')), info,
       el('p', { class: 'dim' }, 'Twitch’s own ad schedule, how many ad minutes run each hour, is set in your Creator Dashboard under Ads Manager. Twitch does not let apps change it.'),
       el('div', { class: 'row left' }, el('button', { type: 'button', on: { click: () => window.open('https://dashboard.twitch.tv/' + (login ? 'u/' + encodeURIComponent(login) + '/' : '') + 'home', '_blank', 'noopener') } }, 'Open Creator Dashboard')));
+    // Twitch is only asked when the section is open.
+    let read = false;
+    const look = () => { if (s.open && tw.length && !read) { read = true; readSchedule(); } };
+    s.addEventListener('toggle', look);
+    look();
+    return s;
+  }
+  // Chat kept on this PC across OBS restarts, searchable from the search button.
+  function historySection() {
+    if (!MCH.history) return null;
+    const keep = el('select', { 'aria-label': 'Keep chat for' }, ...[[0, 'Do not save chat'], [1, '1 day'], [7, '7 days'], [30, '30 days'], [90, '90 days'], [365, '1 year']].map(([v, t]) => el('option', { value: v, selected: settings.historyDays === v }, t)));
+    keep.addEventListener('change', () => { settings.historyDays = Number(keep.value); MCH.saveSettings(); MCH.history.prune(); renderPanel(); });
+    const saved = el('span', { class: 'dim' }, '...');
+    MCH.history.flush().then(() => MCH.history.count()).then((n) => { saved.textContent = n.toLocaleString() + ' messages saved'; });
+    return section('Chat history', el('p', { class: 'dim' }, 'Chat is kept on this PC so you can search past streams. In search, older matches show under Past streams with their date.'),
+      el('label', { class: 'pickRow' }, el('span', {}, 'Keep chat for'), keep),
+      check('After OBS restarts, show the last messages from before', 'historyRestore'),
+      el('div', { class: 'row left' }, saved, btn('Delete saved chat', async () => { if (await ask('Delete all saved chat on this PC? This cannot be undone.', 'Delete')) { await MCH.history.clear(); toast('Saved chat deleted'); renderPanel(); } })),
+      el('p', { class: 'dim' }, 'Only what showed in the dock is kept: names, colors and text. Messages hidden by the word filter are not saved.'));
   }
   // Every section, labelled with its group. Built fresh each time so it always shows the current state.
   function allSections() {
@@ -836,9 +891,15 @@
       pn.addEventListener('change', () => { settings.pointsName = pn.value.trim() || 'Channel Points'; pn.value = settings.pointsName; MCH.saveSettings(); });
       put('chat', section('Chat options', check('Show a link in full before opening it', 'askLinks'), el('label', {}, 'Your channel points name', pn), el('p', { class: 'dim' }, 'Shown on the Bits and points button by the text bar. Twitch does not tell apps this name, so type it as it is on your channel.')));
     }
+    put('history', historySection());
+    if (MCH.recap) put('history', section('Stream recaps', el('p', { class: 'dim' }, 'After each stream: how long it ran, peak and average viewers, chat messages and chatters, new followers, subs, gifts, bits, diamonds, and your top supporters, for every account.'),
+      check('Show the recap when a stream ends', 'recapAuto'),
+      el('div', { class: 'row left' }, el('button', { type: 'button', class: 'primary', on: { click: () => MCH.recap.open() } }, 'Open recaps (' + MCH.recap.count() + ')'),
+        btn('Delete all recaps', async () => { if (await ask('Delete every stream recap? This cannot be undone.', 'Delete')) { MCH.recap.clearAll(); renderPanel(); } })),
+      el('p', { class: 'dim' }, 'A stream counts from when any account goes live until none has been live for 3 minutes. Streams under 5 minutes are skipped. Also in the Activity tab: the chart button.')));
     if (MCH.activity) for (const n of [].concat(MCH.activity.settingsSection())) put('alerts', n);
     if (MCH.raid) put('live', MCH.raid.settingsSection());
-    if (MCH.boxes) put('alerts', MCH.boxes.numbersSection());
+    if (MCH.boxes) put('numbers', MCH.boxes.numbersSection());
     if (MCH.live) put('live', MCH.live.settingsSection());
     put('live', adsSection());
     put('live', section('More Go Live options', check('Show a button for every output under Go Live', 'liveChips', () => MCH.live.draw(true))));
@@ -850,34 +911,63 @@
       el('p', { class: 'dim' }, 'Multi Chat Hub ' + MCH.version + '. Your settings and sign-ins stay on this PC.')));
     return out;
   }
+  // Opens a page, and one part of it, scrolled into view.
+  function goPage(g, title) {
+    group = g;
+    if (title) openSections.add(title);
+    panel.scrollTop = 0;
+    renderPanel();
+    if (!title) return;
+    const d = [...panel.querySelectorAll('[data-title]')].find((n) => n.dataset.title === title);
+    if (d) { if (d.tagName === 'DETAILS') d.open = true; d.scrollIntoView({ block: 'start' }); }
+  }
+  const groupOf = (id) => GROUPS.find((x) => x[0] === id);
   function settingsHome() {
     const find = el('input', { type: 'search', class: 'setFind', placeholder: 'Find a setting', value: findText, 'aria-label': 'Find a setting', spellcheck: false });
     find.addEventListener('input', () => { findText = find.value; renderPanel(); const f = panel.querySelector('.setFind'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
     const kids = [head('Settings', MCH.brand()), find];
     const q = findText.trim().toLowerCase();
+    const all = allSections();
     if (q) {
-      const hits = allSections().filter(([, n]) => n.textContent.toLowerCase().includes(q) || (n.dataset.title || '').toLowerCase().includes(q));
+      const hits = all.filter(([, n]) => n.textContent.toLowerCase().includes(q) || (n.dataset.title || '').toLowerCase().includes(q));
       hits.forEach(([, n]) => { if (n.tagName === 'DETAILS') n.open = true; });
       if (hits.some(([g]) => g === 'look' || g === 'layout')) kids.push(sample());
-      kids.push(...(hits.length ? hits.map(([g, n]) => el('div', { class: 'setHit' }, el('small', {}, GROUPS.find((x) => x[0] === g)[2]), n)) : [el('p', { class: 'dim' }, 'Nothing matches. Try another word.')]));
+      kids.push(...(hits.length ? hits.map(([g, n]) => el('div', { class: 'setHit' }, el('button', { type: 'button', class: 'setWhere', title: 'Open this page', on: { click: () => { findText = ''; goPage(g, n.dataset.title); } } }, MCH.icon(groupOf(g)[1]), groupOf(g)[2]), n)) : [el('p', { class: 'dim' }, 'Nothing matches. Try another word.')]));
       return kids;
     }
-    kids.push(el('div', { class: 'setGroups' }, ...GROUPS.map(([id, icon, title, note]) => el('button', { type: 'button', class: 'setGroup', on: { click: () => { group = id; panel.scrollTop = 0; renderPanel(); } } },
-      MCH.icon(icon), el('span', {}, el('b', {}, title), el('small', {}, note)), MCH.icon('down')))));
+    const parts = (id) => all.filter(([g, n]) => g === id && n.tagName === 'DETAILS').map(([, n]) => n.dataset.title);
+    const tile = (id) => {
+      const [, icon, title, note] = groupOf(id), p = parts(id);
+      return el('div', { class: 'setTile' },
+        el('button', { type: 'button', class: 'setGroup', on: { click: () => goPage(id) } }, MCH.icon(icon), el('span', {}, el('b', {}, title), el('small', {}, note)), MCH.icon('down')),
+        p.length > 1 ? el('div', { class: 'setParts' }, ...p.map((t) => el('button', { type: 'button', on: { click: () => goPage(id, t) } }, t))) : '');
+    };
+    for (const [name, ids] of SHELVES) kids.push(el('div', { class: 'setShelf' }, name ? el('h3', {}, name) : '', el('div', { class: 'setGroups' }, ...ids.map(tile))));
     return kids;
   }
+  // The row of pages, to move between them without going back.
+  function pageRow() {
+    return el('nav', { class: 'setNav', 'aria-label': 'Settings pages' },
+      el('button', { type: 'button', class: 'setNavHome', title: 'All settings', on: { click: () => { group = null; panel.scrollTop = 0; renderPanel(); } } }, MCH.icon('up'), 'All'),
+      ...GROUPS.map(([id, icon, title, , short]) => el('button', { type: 'button', class: id === group ? 'sel' : '', title, 'aria-current': id === group ? 'page' : null, on: { click: () => goPage(id) } }, MCH.icon(icon), short)));
+  }
   function groupPage() {
-    const g = GROUPS.find((x) => x[0] === group);
-    const back = el('button', { type: 'button', class: 'setBack', on: { click: () => { group = null; panel.scrollTop = 0; renderPanel(); } } }, MCH.icon('up'), 'Settings');
-    const kids = [el('div', { class: 'row head' }, el('h2', {}, MCH.icon(g[1]), g[2]), el('button', { type: 'button', on: { click: closePanel } }, 'Close')), el('div', {}, back)];
+    const g = groupOf(group), i = GROUPS.indexOf(g);
+    const kids = [el('div', { class: 'row head' }, el('h2', {}, MCH.icon(g[1]), g[2]), el('button', { type: 'button', on: { click: closePanel } }, 'Close'))];
     if (group === 'look') kids.push(sample());
     if (group === 'accounts') kids.push(el('p', { class: 'dim' }, 'Click an account for its own settings: nickname, colors, background and hidden words.'));
     const mine = allSections().filter(([x]) => x === group).map(([, n]) => n), folds = mine.filter((n) => n.tagName === 'DETAILS');
     // A short page shows everything. A long one opens the first part, and any part opened before.
     if (folds.length <= 2) folds.forEach((n) => { n.open = true; });
-    else if (!folds.some((n) => n.open)) folds[0].open = true;
+    else {
+      if (!folds.some((n) => n.open)) folds[0].open = true;
+      kids.push(el('div', { class: 'setOn' }, el('small', {}, 'On this page'), ...folds.map((n) => el('button', { type: 'button', class: n.open ? 'sel' : '', on: { click: () => goPage(group, n.dataset.title) } }, n.dataset.title)),
+        el('button', { type: 'button', class: 'setAll', on: { click: () => { folds.forEach((n) => openSections.add(n.dataset.title)); renderPanel(); } } }, 'Open all')));
+    }
     kids.push(...mine);
-    return kids;
+    const step = (j, dir) => { const x = GROUPS[j]; return x ? el('button', { type: 'button', class: 'setStep ' + dir, on: { click: () => goPage(x[0]) } }, el('small', {}, dir === 'prev' ? 'Previous' : 'Next'), el('b', {}, x[2])) : el('span'); };
+    kids.push(el('div', { class: 'setSteps' }, step(i - 1, 'prev'), step(i + 1, 'next')));
+    return [el('div', { class: 'setWrap' }, pageRow(), el('div', { class: 'setBody' }, ...kids))];
   }
   function renderPanel() {
     if (panel.hidden) return;
@@ -890,6 +980,8 @@
     }
     panel.replaceChildren(...(group ? groupPage() : settingsHome()));
     panel.scrollTop = at;
+    const nav = panel.querySelector('.setNav'), sel = nav && nav.querySelector('.sel');
+    if (sel && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = sel.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + sel.offsetWidth / 2;
   }
 
   /* ---------- look and clean mode ---------- */

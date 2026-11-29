@@ -2,14 +2,14 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.11.8.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.12.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.11.8.exe` from the Releases page and follow the steps.
+2. Run `MultiChatHub-Setup-0.12.0.exe` from the Releases page and follow the steps.
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
@@ -34,7 +34,7 @@ Everything added together, then each account with its own numbers. Pick one of f
 | Kick | Watching now, peak today, new followers, followers, new subs, gifts |
 | YouTube | Watching now, peak today, subscribers, likes, new members, Super Chats |
 
-Pick the numbers in **Settings > Alerts and numbers > Account numbers**. Gifts, bits and subs are counted while the dock is open. TikTok's LIVE numbers carry on if OBS restarts during a LIVE.
+Pick the numbers in **Settings > Numbers**. Gifts, bits and subs are counted while the dock is open. TikTok's LIVE numbers carry on if OBS restarts during a LIVE.
 
 ## Add your accounts
 
@@ -55,10 +55,9 @@ Choose **+** at the top of the dock.
 
 ### Twitch
 
-1. Go to https://dev.twitch.tv/console/apps and choose **Register Your Application**.
-2. OAuth Redirect URL: `http://localhost`. Category: any. **Client Type: Public.**
-3. Copy the **Client ID**. There is no secret to copy.
-4. In the dock choose **+ > Twitch**, paste it and choose **Sign in to Twitch**. Enter the code at the Twitch page it shows.
+Choose **+ > Twitch > Sign in to Twitch**, then enter the code it shows at twitch.tv/activate and choose **Authorize**. There is nothing to make or paste first.
+
+The dock has its own public Twitch Client ID built in (a Client ID is not a password). To use your own Twitch app instead, choose **Use my own Client ID** on the sign-in page: make the app at https://dev.twitch.tv/console/apps with OAuth Redirect URL `http://localhost` and **Client Type: Public**.
 
 To try the dock without signing in, turn on **Demo chat** in **Settings > Help and more**.
 
@@ -70,6 +69,14 @@ To try the dock without signing in, turn on **Demo chat** in **Settings > Help a
 - Click a name for the **viewer card** with every moderation option. TikTok names have Ban and Mute, which open TikTok LIVE Producer for that account.
 - The **word filter** hides messages with your words, for every account or one account.
 - Links open after showing the full address. Each chat can have its own background.
+
+## Chat history
+
+Chat is kept on this PC, so it is still there after OBS restarts: the last messages from before show dimmed above the new ones. **Search** finds matches from past streams too, under **Past streams** with their date. Choose how long to keep it (1 day to 1 year, or not at all) or delete it in **Settings > History and recaps**. Messages hidden by the word filter are not saved.
+
+## Stream recap
+
+When a stream ends, its recap opens: how long it ran, peak and average viewers, chat messages and chatters, new followers, subs, gifts, bits, diamonds, top supporters and who chatted most, for every account together and each one on its own. **Copy as text** copies it. Past recaps are in the Activity tab (the chart button) and in **Settings > History and recaps**. A stream counts from when any account goes live until none has been live for 3 minutes.
 
 ## Typing
 
@@ -85,7 +92,7 @@ Follows, subs, gifts, bits, raids, Channel Points and more from every account, i
 - Filters with counts, search, and cards with the amount, a quick **Thank** and **Shout out**.
 - Follows that come in together are one row. Big alerts glow and can play a sound only you hear.
 - Show it in its own tab, **beside chat**, or in its own OBS dock (**Docks > Multi Chat Hub Activity**). Then alerts stop repeating in chat.
-- Everything is chosen in **Settings > Alerts and numbers**: look, what shows per platform, big-alert limits, the Thank message, sound and how long to keep alerts.
+- Everything is chosen in **Settings > Activity and alerts**: look, what shows per platform, big-alert limits, the Thank message, sound and how long to keep alerts.
 
 ![Activity](docs/activity.png)
 ![Beside chat](docs/beside-chat.png)
@@ -112,7 +119,7 @@ The Go Live button controls OBS itself: its stream, recording, replay buffer and
 
 ## Settings
 
-Eight pages with a search box: Accounts, Layout and tabs, Colors and text, Chat, Alerts and numbers, Go Live Raid and Ads, Moderation, and Help and more. Stats mode and clean mode hide everything but chat and your numbers.
+Ten pages in four groups, with a search box: **Your accounts**; **How it looks** (Layout and tabs, Colors and text); **Chat** (Chat, History and recaps); **While you stream** (Activity and alerts, Numbers, Go Live Raid and Ads, Moderation); and Help. Each page lists its parts at the top, a row of pages moves between them (a column on the left in a wide dock), and a search result opens its page. Stats mode and clean mode hide everything but chat and your numbers.
 
 ![Settings](docs/settings.png)
 
@@ -122,7 +129,7 @@ The **?** button opens Help: a setup checklist, step-by-step guides with links, 
 
 ## Where your sign-in is kept
 
-On your PC, encrypted, inside OBS's own browser storage. The OBS WebSocket password and your YouTube, TikTok and StreamElements keys are kept the same way. The installer's saved OBS connection is locked in `connect.js`, and the key that opens it is only in OBS's own settings, in your Windows user folder. Nothing readable is ever in this folder. This stops casual reading, not malware running as you.
+On your PC, encrypted, inside OBS's own browser storage. Saved chat and stream recaps stay on your PC too. The OBS WebSocket password and your YouTube, TikTok and StreamElements keys are kept the same way. The installer's saved OBS connection is locked in `connect.js`, and the key that opens it is only in OBS's own settings, in your Windows user folder. Nothing readable is ever in this folder. This stops casual reading, not malware running as you.
 
 ## For developers
 

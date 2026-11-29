@@ -212,7 +212,7 @@
     const info = INFO[platform];
     if (!await leaveDemo()) return;
     if (platform === 'twitch') {
-      say('Twitch needs you to approve it. I opened the sign-in page. Paste your Client ID there, choose Sign in to Twitch, and enter the code it shows.');
+      say('Twitch needs you to approve it. I opened the sign-in page. Choose Sign in to Twitch and enter the code it shows at twitch.tv/activate.');
       MCH.accounts.add('twitch');
       return;
     }
