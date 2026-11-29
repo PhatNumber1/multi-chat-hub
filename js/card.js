@@ -152,7 +152,7 @@
     for (const [on, set] of [[isMod(), 'moderator'], [isVip(), 'vip']]) if (on && !was.some((b) => b.set === set || (set === 'moderator' && b.set === 'lead_moderator'))) was.unshift({ set, id: '1' });
     const shown = { account: m.account, roles: [], badges: was };
     const name = el('b', { class: 'cardName' }, m.name);
-    name.style.color = MCH.look.nameColor(m, Object.assign({}, settings.colors, { bg: '#1f2126', auto: true }));
+    name.style.color = MCH.look.nameColor(m, Object.assign({}, MCH.themes ? MCH.themes.colors() : settings.colors, { auto: true }));
     const [factRow, lines] = facts();
     const kids = [el('div', { class: 'cardHead' }, info && info.avatar ? el('img', { class: 'avatar', alt: '', src: info.avatar, on: { error: (e) => e.target.replaceWith(MCH.icon('person')) } }) : MCH.icon('person'),
       el('span', { class: 'cardWho' }, el('span', {}, logo(m.account.platform), ' ', name, ' ', MCH.app.badges(shown)), el('small', {}, (m.name.toLowerCase() === m.login ? '' : m.login + ' · ') + 'in ' + label(m.account))),

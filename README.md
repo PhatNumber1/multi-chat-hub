@@ -2,14 +2,14 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.12.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.13.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.12.0.exe` from the Releases page and follow the steps.
+2. Run `MultiChatHub-Setup-0.13.0.exe` from the Releases page and follow the steps.
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
@@ -116,6 +116,25 @@ The Go Live button controls OBS itself: its stream, recording, replay buffer and
 - **TikTok Go Live** in your Start menu puts a new TikTok stream key into Aitum Stream Suite and goes live.
 
 ![Ads](docs/ads.png)
+
+## Themes
+
+The **palette button** at the top changes the whole dock in one click, even mid-stream. **Settings > Colors and text > Themes** shows them all as cards.
+
+| Theme | Looks like |
+|---|---|
+| Classic | Your own colors from Settings |
+| Neon Night | Deep navy with cyan and pink |
+| Ember | Warm charcoal with orange and gold |
+| Forest | Dark green with mint and yellow |
+| Aurora Glass | A gradient sky, frosted see-through boxes, chat bubbles and glowing big alerts |
+| Retro Arcade | Neon borders, glowing numbers, scanlines, square corners and a mono font |
+| Daylight | A light theme for daytime |
+| My theme | Your own, made in the Theme studio |
+
+- **Theme studio:** every color, a solid or gradient background, corners, spacing, font, name style, box see-through, and effects (frosted glass, glow, chat bubbles, neon borders, scanlines, shaded lines). Start from any theme. The dock changes as you go.
+- **Share codes:** copy a theme as one line starting `MCH-THEME:` and paste one in. It holds only colors and choices.
+- **While live:** pick a theme to switch to when any account goes live, and back when none is.
 
 ## Settings
 

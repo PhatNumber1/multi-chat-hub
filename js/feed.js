@@ -23,7 +23,8 @@
       t.timer = setTimeout(() => { t.hidden = true; }, 4000);
     },
   };
-  MCH.onSettings = () => MCH.activity.seen();
+  MCH.onSettings = () => { if (MCH.themes) MCH.themes.apply(); MCH.activity.seen(); };
+  if (MCH.themes) MCH.themes.apply();
   // Lets the dock know alerts have their own place, so they are not repeated in chat.
   const here = () => { try { localStorage.setItem('mch.activityOut', String(Date.now())); } catch { /* storage unavailable */ } };
   here();

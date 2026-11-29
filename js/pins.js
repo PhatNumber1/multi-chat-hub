@@ -22,7 +22,7 @@
     const from = MCH.app.history().find((m) => m.account === a && m.id === p.id);
     const who = from || { account: a, roles: [], badges: [], name: p.name, login: p.login, userId: p.userId, id: p.id, parts: p.parts, color: '', at: p.at };
     const name = el('button', { type: 'button', class: 'name', title: 'Actions for ' + p.name, on: { click: () => MCH.card.open(who) } }, p.name || 'Someone');
-    name.style.color = MCH.look.nameColor(who, Object.assign({}, MCH.settings.colors, { bg: '#26262c', auto: true }), cfgOf(a).color);
+    name.style.color = MCH.look.nameColor(who, Object.assign({}, MCH.themes ? MCH.themes.colors() : MCH.settings.colors, { auto: true }), cfgOf(a).color);
     const tool = (icon, text, run, pressed) => { const b = el('button', { type: 'button', title: text, 'aria-label': text, on: { click: run } }, MCH.icon(icon)); if (pressed != null) b.setAttribute('aria-expanded', String(pressed)); return b; };
     const many = accounts.filter((x) => !x.link).length > 1;
     const foot = el('div', { class: 'pinFoot' }, badges(who), name, el('span', {}, (from ? 'Sent at ' + MCH.time12(from.at) : 'Pinned at ' + MCH.time12(p.at)) + (kept(a) === p.id ? ' · kept pinned' : left(p.ends) ? ' · ' + left(p.ends) : ' · until the stream ends')),

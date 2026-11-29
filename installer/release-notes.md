@@ -7,6 +7,13 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.13.0:
+
+- **Themes:** Neon Night, Ember, Forest, Aurora Glass, Retro Arcade and Daylight, plus your own Classic colors.
+- **Palette button** at the top to change theme in one click, even mid-stream.
+- **Theme studio:** make your own with colors, gradients, corners, fonts and effects, and share it as a code.
+- **Switch theme when you go live**, and back when you end.
+
 New in 0.12.0:
 
 - **One-click Twitch sign-in:** no Client ID to make or paste. Your own is still an option.

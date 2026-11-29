@@ -15,13 +15,14 @@
   const cfgOf = (a) => settings.accounts.find((c) => c.id === a.id) || a.cfg || {};
   const label = (a) => cfgOf(a).nick || a.name;
   const shows = (a) => cfgOf(a).chat !== false;
-  const backOf = (a) => MCH.look.backOf(a, settings.colors, cfgOf(a).bg);
-  const nameColor = (m) => { const bg = backOf(m.account); return MCH.look.nameColor(m, bg ? Object.assign({}, settings.colors, { bg }) : settings.colors, cfgOf(m.account).color); };
+  const cols = () => (MCH.themes ? MCH.themes.colors() : settings.colors);
+  const backOf = (a) => MCH.look.backOf(a, cols(), cfgOf(a).bg);
+  const nameColor = (m) => { const bg = backOf(m.account), c = cols(); return MCH.look.nameColor(m, bg ? Object.assign({}, c, { bg }) : c, cfgOf(m.account).color); };
   // Each chat can have its own background, with text that stays readable on it.
   function paintRow(row) {
     const bg = backOf(row.msg.account), n = row.querySelector('.name');
     if (n) n.style.color = nameColor(row.msg);
-    const c = bg ? MCH.look.on(bg, settings.colors) : null;
+    const c = bg ? MCH.look.on(bg, cols()) : null;
     row.style.background = bg;
     row.style.color = c ? c.text : '';
     if (c) row.style.setProperty('--chat-time', c.time); else row.style.removeProperty('--chat-time');
@@ -787,7 +788,7 @@
   ];
   // How the Settings home groups the pages.
   const SHELVES = [['Your accounts', ['accounts']], ['How it looks', ['layout', 'look']], ['Chat', ['chat', 'history']], ['While you stream', ['alerts', 'numbers', 'live', 'mod']], ['', ['about']]];
-  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
+  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
   function wordFilterSection() {
     const box = el('textarea', { rows: 4, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from every account' }, settings.filterWords);
     box.addEventListener('change', () => { settings.filterWords = box.value; MCH.saveSettings(); renderPanel(); });
@@ -992,13 +993,17 @@
   const openSections = new Set();
 
   function applyLook() {
-    const vis = MCH.look.visible(settings), c = MCH.look.resolved(settings.colors), root = document.documentElement.style;
+    const theme = MCH.themes ? MCH.themes.apply() : null;
+    const vis = MCH.look.visible(settings), c = MCH.look.resolved(cols()), root = document.documentElement.style;
     for (const [k, on] of Object.entries(vis)) document.body.classList.toggle('no-' + k, !on);
     document.body.classList.toggle('clean', settings.clean);
     document.body.classList.toggle('statsMode', settings.clean && settings.statsMode);
     for (const k of ['bg', 'text', 'time', 'mod']) root.setProperty('--chat-' + k, c[k]);
-    for (const k of ['viewers', 'total']) root.setProperty('--stat-' + k, MCH.look.statColor(settings.colors, k));
-    root.setProperty('--chat-font', '"' + settings.font + '", "Segoe UI", sans-serif');
+    for (const k of ['viewers', 'total']) root.setProperty('--stat-' + k, theme ? theme.num : MCH.look.statColor(settings.colors, k));
+    // A gradient or see-through theme shows through the chat.
+    if (theme && (theme.bgMode === 'gradient' || theme.fx.glass)) root.setProperty('--chat-bg', 'transparent');
+    root.setProperty('--chat-font', '"' + (theme && theme.font ? theme.font : settings.font) + '", "Segoe UI", sans-serif');
+    document.body.style.fontFamily = theme && theme.font ? '"' + theme.font + '", "Segoe UI", sans-serif' : '';
     root.setProperty('--chat-size', settings.size + 'px');
     for (const row of document.querySelectorAll('.line')) if (row.msg) paintRow(row);
     $('live').hidden = !vis.live;
@@ -1109,6 +1114,7 @@
     return [
       section('Show / hide', ...toggles(SHOW, 'show')),
       section('Colors',
+        MCH.themes && settings.theme !== 'classic' ? el('p', { class: 'warn' }, 'A theme is on, so these colors are not used. They are your Classic colors. ', el('button', { type: 'button', class: 'link', on: { click: () => MCH.themes.use('classic') } }, 'Switch to Classic')) : '',
         color('Chat background', c, 'bg'),
         el('div', { class: 'row left' }, ...Object.entries(PRESETS).map(([n, v]) => btn(n, () => { c.bg = v; refreshLook(); }))),
         el('label', { class: 'check' }, auto, 'Keep text readable automatically'),
@@ -1120,7 +1126,8 @@
         el('p', { class: 'dim' }, 'One account can have its own too, in its settings.'),
         color('Viewer numbers', c.stats, 'viewers'), color('Total number', c.stats, 'total'),
         btn('Reset colors to default', () => { settings.colors = MCH.look.copy(MCH.look.defaults.colors); refreshLook(); })),
-      section('Themes', ...themes, name, btn('Save current colors', saveTheme)),
+      MCH.themes ? MCH.themes.section() : '',
+      section('Saved colors', el('p', { class: 'dim' }, 'Your own color sets for Classic: save the colors above under a name and load them later.'), ...themes, name, btn('Save current colors', saveTheme)),
       section('Font', font, el('div', { class: 'colorRow' }, size, sizeText)),
       section('Clean mode hides', ...toggles(CLEAN, 'cleanHide')),
       ...(MCH.raid ? [section('Stats mode', el('p', { class: 'dim' }, 'Your numbers and chat, nothing else. Pick the numbers, and a color for each. Dark colors are lightened so they stay readable.'), ...MCH.raid.statsSettings(color), el('h4', {}, 'Stats mode hides'), ...toggles(Object.fromEntries(Object.entries(CLEAN).filter(([k]) => k !== 'today')), 'statsHide'))] : []),
@@ -1129,5 +1136,5 @@
 
   arrangeTabs();
   setTab(settings.tabs.start);
-  MCH.app = { form, arrangeTabs, tiktokMod, TT_PRODUCER, filterOf, setSplit, words, badges, canPin, accounts, ask, toast, form, act, openPanel, openPage, closePanel, renderPanel, renderTop, head, logo, section, openSections, color, backRow, setTab, event, status, boot, add, drop, emit, cfgOf, label, boxes, setClean, punish, customTimeout, history: () => log, searchFor, applyShown, applyLook };
+  MCH.app = { sample, form, arrangeTabs, tiktokMod, TT_PRODUCER, filterOf, setSplit, words, badges, canPin, accounts, ask, toast, form, act, openPanel, openPage, closePanel, renderPanel, renderTop, head, logo, section, openSections, color, backRow, setTab, event, status, boot, add, drop, emit, cfgOf, label, boxes, setClean, punish, customTimeout, history: () => log, searchFor, applyShown, applyLook };
 })();
