@@ -21,6 +21,7 @@ function world(reply) {
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/platforms.js'), 'utf8'), ctx);
   w.P = ctx.MCH.platforms;
+  w.ctx = ctx;
   w.emit = (e, d) => w.events.push([e, d]);
   w.of = (e) => w.events.filter((x) => x[0] === e).map((x) => x[1]);
   w.fire = async (ms) => { for (const [id, t] of [...w.timers]) if (t.ms === ms) { w.timers.delete(id); t.fn(); } await w.settle(); };
@@ -206,7 +207,7 @@ test('TikTok reads chat and viewers in either field style, and waits when not li
   s.onclose({ code: 4005 });
   assert.match(a.note, /Not live/);
   assert.equal(a.viewers, null);
-  assert.equal(waits(w).join(), '180000');
+  assert.equal(waits(w).filter((x) => x !== 1500).join(), '180000');
 });
 
 test('TikTok stops on a refused key and backs off on the rest', () => {
@@ -215,7 +216,7 @@ test('TikTok stops on a refused key and backs off on the rest', () => {
     a.start();
     w.sockets[0].onclose({ code });
     assert.equal(a.status, status, code);
-    assert.equal(waits(w)[0] || 0, retry, code);
+    assert.equal(waits(w).filter((x) => x !== 1500)[0] || 0, retry, code);
   }
 });
 
@@ -229,4 +230,66 @@ test('removing an account stops everything it was doing', async () => {
   a.setStatus('ok', 'x');
   a.message({});
   assert.equal(w.events.length, n);
+});
+
+test('TikTok profile numbers come from the streamer’s own key, and LIVE numbers are counted once', async () => {
+  let status = 200;
+  const w = world(() => [status, { code: status, message: 'Nope', user: { stats: { follower_count: 1200, following_count: 10, like_count: 5000, video_count: 7 } } }]);
+  const a = new w.P.TikTokAccount({ id: 't', platform: 'tiktok', channel: 'me' }, w.emit, 'EULER');
+  a.start();
+  await w.fire(1500);
+  const c = w.calls[0];
+  assert.equal(c.url, 'https://tiktok.eulerstream.com/tiktok/users/me/profile');
+  assert.equal(c.o.headers['x-api-key'], 'EULER');
+  assert.equal([a.profile.followers, a.profile.following, a.profile.likes, a.profile.videos].join(), '1200,10,5000,7');
+  assert.ok(waits(w).includes(1800000));
+  a.count('WebcastRoomUserSeqMessage', { viewerCount: 5, totalUser: 40 });
+  a.count('WebcastRoomUserSeqMessage', { viewerCount: 3, totalUser: 44 });
+  a.count('WebcastLikeMessage', { totalLikeCount: 90 }, { kind: 'likes' });
+  a.count('WebcastSocialMessage', { followCount: 1201 }, { kind: 'follows' });
+  a.count('WebcastGiftMessage', {}, { kind: 'gifts', gifts: 5, coins: 25 });
+  assert.equal([a.live.peak, a.live.visits, a.live.likes, a.live.follows, a.profile.followers, a.live.gifts, a.live.coins].join(), '5,44,90,1,1201,5,25');
+  w.sockets[0].onclose({ code: 1006 });
+  assert.equal(a.live.coins, 25); // a dropped line is the same LIVE
+  w.sockets[0].onclose = null;
+  a.closed(4404);
+  assert.equal(a.live.coins, 0);
+  status = 401;
+  await a.readProfile();
+  assert.match(a.profileNote, /cannot read the profile: Nope/);
+  assert.equal(a.profile.followers, 1201); // the last numbers stay
+  status = 429;
+  await a.readProfile();
+  assert.ok(waits(w).includes(3600000));
+  assert.equal(w.P.tiktokProfile({ user: {} }), null);
+});
+
+test('one TikTok LIVE is followed through drops, restarts and a late start, and a new LIVE starts at zero', async () => {
+  const store = {};
+  const make = () => {
+    const w = world(() => [200, { user: { stats: { follower_count: 100 } } }]);
+    const a = new w.P.TikTokAccount({ id: 't', platform: 'tiktok', channel: 'Me' }, w.emit, 'K');
+    w.ctx.localStorage = { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } };
+    a.start();
+    return [w, a];
+  };
+  const room = (id) => ({ common: { roomId: id } }), now = Math.floor(Date.now() / 1000);
+  let [w, a] = make();
+  w.sockets[0].push({ messages: [{ type: 'roomInfo', data: { id_str: '7001234', title: 'Hi', create_time: now - 600, user_count: 12, like_count: 400, stats: { total_user: 90 }, owner: { follow_info: { follower_count: 1500 } } } }] });
+  assert.equal([a.viewers, a.live.visits, a.live.likes, a.profile.followers, a.live.start === (now - 600) * 1000].join(), '12,90,400,1500,true');
+  a.count('WebcastGiftMessage', room('7001234'), { kind: 'gifts', gifts: 2, coins: 10 });
+  a.count('WebcastChatMessage', room('7001234'));
+  a.count('WebcastRoomUserSeqMessage', Object.assign(room('7001234'), { viewerCount: 20, totalUser: 95, ranksList: [{ coinCount: 4, user: { nickname: 'B' } }, { coinCount: 10, user: { nickname: 'Top' } }] }));
+  a.count('WebcastLikeMessage', Object.assign(room('7001234'), { totalLikeCount: 390 }), { kind: 'likes' });
+  assert.equal(a.live.likes, 400); // never goes down
+  assert.equal(a.live.top.name + a.live.top.coins, 'Top10');
+  await w.fire(3000);
+  a.stop();
+  [w, a] = make(); // OBS restarted in the middle
+  a.count('WebcastGiftMessage', room('7001234'), { kind: 'gifts', gifts: 1, coins: 5 });
+  assert.equal([a.live.gifts, a.live.coins, a.live.comments, a.live.peak, a.live.visits].join(), '3,15,1,20,95');
+  a.count('WebcastChatMessage', room('8002345')); // the next LIVE
+  assert.equal([a.live.room, a.live.coins, a.live.comments, a.live.likes].join(), '8002345,0,1,');
+  a.count('WebcastChatMessage', room('<bad>'));
+  assert.equal(a.live.room, '8002345');
 });

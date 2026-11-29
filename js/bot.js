@@ -11,9 +11,12 @@
     ['shout', /\bshout ?out\b/], ['announce', /\bannounce(ment)?\b/], ['goals', /\bgoals?\b/], ['automod', /\bauto ?mod\b/], ['terms', /\bblock(ed)? words?\b/], ['unbans', /\bunban requests?\b/], ['unban', /\bunban\b/], ['ban', /\bban\b/], ['timeout', /\btime ?out\b/], ['warn', /\bwarn\b/], ['unmod', /\b(remove|unmod)\b.*\bmod(erator)?\b|\bunmod\b/], ['mod', /\b(add|make)\b.*\bmod(erator)?\b/], ['unvip', /\bremove\b.*\bvip\b/], ['vip', /\bvip\b/]];
   // Words in a question -> the Help section that answers it.
   const TOPICS = [
+    [/\b(commands?|streamelements)\b/, 'Commands'], [/\b(activity|feed|alerts?)\b/, 'Activity feed'], [/\b(stream info|title|category|tags?|go live notification)\b/, 'Stream info'], [/\bbackgrounds?\b/, 'Look and clean mode'],
+    [/\b(click(ing)? (on )?(a |someones? )?names?|viewer card|mod (someone|them)|vip (someone|them))\b/, 'Clicking a name'],
+    [/\b(shop|store|merch|channel points|rewards?|power ?ups?)\b/, 'Shop'], [/\breply(ing)?\b/, 'Text bar'], [/\b(text bar|type|typing|send a? ?message|talk in chat)\b/, 'Text bar'], [/\b(stream key|tiktok key|new key)\b/, 'TikTok’s new key every time'], [/\braid random\b/, 'Raid Random'],
     [/\b(twitch|client id)\b/, '2. Add Twitch'], [/\bkick\b/, '3. Add Kick'], [/\b(tiktok|tik tok|euler)\b/, '4. Add TikTok'], [/\b(youtube|yt|google|api key)\b/, '5. Add YouTube'], [/\b(instagram|insta|facebook|rumble|trovo)\b/, '6. Instagram, Facebook, Rumble, Trovo, X and others'],
     [/\b(web ?socket|obs)\b/, '1. Connect OBS'], [/\b(light|yellow|red|green|disconnect\w*|connect\w*)\b/, 'Connection lights'], [/\b(aitum|output|go live|stream button)\b/, 'Go Live buttons'], [/\b(moderator|mod page)\b/, 'Moderator page'], [/\b(search|find)\b/, 'Chat'],
-    [/\b(clean mode|color|theme|font)\b/, 'Look and clean mode'], [/\b(box|boxes|viewer|total)\b/, 'Account boxes'], [/\b(private|privacy|safe|saved|password)\b/, 'Where your sign-ins are kept'], [/\b(update|version|download)\b/, 'Updates and links'], [/\bbuttons?\b/, 'The buttons at the top'], [/\bchat\b/, 'Chat'],
+    [/\b(clean mode|stats? mode|color|theme|font)\b/, 'Look and clean mode'], [/\b(box|boxes|viewer|total)\b/, 'Account rows'], [/\b(private|privacy|safe|saved|password)\b/, 'Where your sign-ins are kept'], [/\b(update|version|download)\b/, 'Updates and links'], [/\bbuttons?\b/, 'The buttons at the top'], [/\bchat\b/, 'Chat'],
   ];
   const OFF = /\b(off|hide|hidden|disable|stop showing|mute|remove|without)\b/;
 
@@ -52,6 +55,7 @@
       return { do: 'add', platform, name: rest.length === 1 ? rest[0] : '' };
     }
     if (!question && has(/\bdemo\b/)) return { do: 'set', key: 'demo', value: !off && !has(/\b(stop|end|exit|leave)\b/) };
+    if (!question && has(/\bstats? mode\b/)) return { do: 'stats', value: !off && !has(/\b(exit|leave|stop)\b/) };
     if (!question && has(/\bclean mode\b/)) return { do: 'clean', value: !off && !has(/\b(exit|leave|stop)\b/) };
 
     m = /\b(?:rename|call|nickname|name)\b\s+(.+?)\s+(?:to|as|=)?\s*"?([^"]{1,40}?)"?\s*$/i.exec(raw);
@@ -66,6 +70,8 @@
       if (has(/\bonly\b/) && ids && ids.length) return { do: 'only', ids };
       if (ids) return { do: 'chat', ids, value: has(/\bunmute\b/) || !(off || has(/\bstop\b/)) };
     }
+    if (!question && has(/\braid (random|someone random|anyone|anybody)\b|\brandom raid\b/)) return { do: 'raidRandom' };
+    if (has(/\b(stream key|tiktok key)\b/) || (has(/\btiktok\b/) && has(/\bgo live\b/) && !question)) return { do: 'topic', title: 'TikTok’s new key every time' };
     if (!question && has(/\b(record|recording)\b/)) return { do: 'record', value: !has(/\b(stop|end|off)\b/) };
     if (!question && has(/\b(end|stop)\b.*\b(stream|streaming|live|broadcast)\b/)) return { do: 'end' };
     if (!question && has(/\b(go|start|going)\b.*\b(live|stream|streaming)\b/)) return { do: 'live' };
@@ -91,6 +97,10 @@
       if (tile && !(has(/\b(show|hide)\b/) && tile[0] === 'emote' && !has(/only|mode/))) return { do: 'tile', id: tile[0], value: off ? false : has(/\b(on|enable|start|turn on)\b/) ? true : null, ids: who(t, accounts) };
       if (has(/\b(open|go to|take me to|show me)\b/)) {
         if (has(/\b(moderator|mod)\b/)) return { do: 'open', page: 'mod' };
+        if (has(/\bcommands?\b/)) return { do: 'open', page: 'commands' };
+        if (has(/\bstream info\b/)) return { do: 'open', page: 'stream' };
+        if (has(/\bactivity\b/)) return { do: 'open', page: 'activity' };
+        if (has(/\b(shop|store|rewards?|power ?ups?)\b/)) return { do: 'open', page: 'shop' };
         if (has(/\bconnections?|lights?\b/)) return { do: 'open', page: 'conn' };
         if (has(/\b(colou?rs?|look|theme)\b/)) return { do: 'open', page: 'look' };
         if (has(/\bgo live\b/)) return { do: 'open', page: 'live' };
@@ -293,6 +303,7 @@
         say('Demo chat is ' + (a.value ? 'on. Nothing real happens.' : 'off.'));
         break;
       }
+      case 'stats': say(a.value ? 'Stats mode is on. The small corner button brings everything back.' : 'Stats mode is off.'); setClean(a.value, true); break;
       case 'clean': say(a.value ? 'Clean mode is on. The small corner button brings everything back.' : 'Clean mode is off.'); setClean(a.value); break;
       case 'chat': if (a.ids.length) setChat(a.ids, a.value); else say('I do not see that account.', chips('What is connected?')); break;
       case 'only': {
@@ -310,9 +321,10 @@
       case 'resetColors': change('Colors are back to default.', () => { settings.colors = MCH.look.copy(MCH.look.defaults.colors); }); break;
       case 'show': change((a.value ? 'Showing ' : 'Hiding ') + ({ labels: 'account names', viewers: 'viewer counts', total: 'the total', replies: 'reply previews', modHighlight: 'the moderator highlight', logos: 'platform logos' }[a.key] || a.key) + '.', () => { settings.show[a.key] = a.value; }); break;
       case 'search': say('Searching chat for ' + a.text + '.'); searchFor(a.text); break;
-      case 'open': ({ mod: () => document.getElementById('mod').click(), conn: () => MCH.conn.open(), look: () => openPanel('Colors'), live: () => openPanel('Go Live'), settings: () => openPanel() })[a.page](); break;
+      case 'open': ({ commands: () => MCH.commands.open(), stream: () => MCH.stream.open(), activity: () => document.getElementById('tabActivity').click(), shop: () => MCH.shop.open(), mod: () => document.getElementById('mod').click(), conn: () => MCH.conn.open(), look: () => openPanel('Colors'), live: () => openPanel('Go Live'), settings: () => openPanel() })[a.page](); break;
       case 'live': say(await MCH.live.askGoLive() || 'Choose where in the window that opened. Nothing starts until you press Go live.'); break;
       case 'end': say(await MCH.live.askEnd() || 'Asking first, then ending.'); break;
+      case 'raidRandom': { const x = document.querySelector('#raid.idle button'); if (x && !x.closest('[hidden]')) { MCH.app.closePanel(); x.click(); } else say(MCH.raid.busy() ? 'A raid is already running.' : 'The Raid Random button is not showing. It needs a Twitch account, and can be turned on in Show / hide.'); break; }
       case 'record': say(await MCH.live.askRecord(a.value)); break;
       case 'tile': {
         const tw = boxes().filter((x) => x.platform === 'twitch');

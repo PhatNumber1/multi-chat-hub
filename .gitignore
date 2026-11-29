@@ -1,3 +1,5 @@
 dist/
-connect.js
+/connect.js
+/golive.js
 *.bak
+mockups/

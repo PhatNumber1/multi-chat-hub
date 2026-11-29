@@ -10,59 +10,57 @@
 
   /* ---------- accounts and header ---------- */
 
-  const LOGOS = {
-    twitch: 'M3 1 1 4v9h3v2h2l2-2h3l4-4V1H3zm11 7-2 2H9l-2 2v-2H4V2h10v6zM11 4h1.3v3.5H11V4zM7.5 4h1.3v3.5H7.5V4z',
-    tiktok: 'M8.5 1H11c.2 1.9 1.4 3.2 3.2 3.4v2.4c-1.2 0-2.3-.4-3.2-1v4.7A4.4 4.4 0 1 1 6.6 6.1c.3 0 .5 0 .8.1v2.5a2 2 0 1 0 1.2 1.8V1z',
-    youtube: 'M2.5 3h11A1.5 1.5 0 0 1 15 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 11.5v-7A1.5 1.5 0 0 1 2.5 3zM6.5 5.5v5l4-2.5z',
-    kick: 'M2 1h4v4h1V3.5h1.5V1H14v5h-2v1.5h-1v1h1V10h2v5H8.5v-2.5H7V11H6v4H2z',
-  };
-  const LETTERS = { instagram: 'IG', facebook: 'FB', rumble: 'RU', trovo: 'TR', x: 'X', other: '↗' };
-  function logo(platform) {
-    if (!LOGOS[platform]) return el('span', { class: 'pf', 'aria-hidden': 'true' }, LETTERS[platform] || '?');
-    const s = MCH.svg('0 0 16 16', 'logo ' + platform, { d: LOGOS[platform], 'fill-rule': 'evenodd' });
-    s.removeAttribute('aria-hidden');
-    s.setAttribute('role', 'img');
-    s.setAttribute('aria-label', MCH.look.platforms[platform]);
-    return s;
-  }
+  const logo = MCH.logo;
   // The saved settings of one account. Demo accounts keep theirs only while open.
   const cfgOf = (a) => settings.accounts.find((c) => c.id === a.id) || a.cfg || {};
   const label = (a) => cfgOf(a).nick || a.name;
   const shows = (a) => cfgOf(a).chat !== false;
-  const nameColor = (m) => MCH.look.nameColor(m, settings.colors, cfgOf(m.account).color);
+  const backOf = (a) => MCH.look.backOf(a, settings.colors, cfgOf(a).bg);
+  const nameColor = (m) => { const bg = backOf(m.account); return MCH.look.nameColor(m, bg ? Object.assign({}, settings.colors, { bg }) : settings.colors, cfgOf(m.account).color); };
+  // Each chat can have its own background, with text that stays readable on it.
+  function paintRow(row) {
+    const bg = backOf(row.msg.account), n = row.querySelector('.name');
+    if (n) n.style.color = nameColor(row.msg);
+    const c = bg ? MCH.look.on(bg, settings.colors) : null;
+    row.style.background = bg;
+    row.style.color = c ? c.text : '';
+    if (c) row.style.setProperty('--chat-time', c.time); else row.style.removeProperty('--chat-time');
+  }
 
   // Every account box, in the saved order, including ones that are turned off.
   function boxes() {
     if (settings.demo) return accounts;
     return settings.accounts.map((c) => accounts.find((a) => a.id === c.id) || { id: c.id, platform: c.platform, name: c.channel || MCH.platforms.INFO[c.platform].name, status: 'off', note: 'Turned off', viewers: null, off: true });
   }
+  // One slim row per account: logo, name, viewers, chat switch.
   function box(a) {
     const c = cfgOf(a), name = label(a);
     const text = a.link ? 'Open' : a.off ? 'Off' : a.viewers == null ? 'Offline' : a.viewers.toLocaleString();
-    const main = el('button', { type: 'button', class: 'statMain', title: name + ': ' + a.note + '. Click for its settings', on: { click: () => MCH.accounts.open(a.id) } }, MCH.icon(a.link ? 'link' : 'eye'),
-      el('span', { class: 'statText' }, c.viewers === false ? null : el('b', { class: a.viewers == null ? 'none' : '' }, text),
-        el('span', { class: 'acctLine' }, el('span', { class: 'dot ' + a.status }), logo(a.platform), el('span', { class: 'acctName' }, name))));
+    const main = el('button', { type: 'button', class: 'statMain', title: name + ': ' + a.note + '. Click for its settings', on: { click: () => MCH.accounts.open(a.id) } },
+      logo(a.platform), el('span', { class: 'acctName' }, name), el('span', { class: 'dot ' + a.status }), c.viewers === false ? null : el('b', { class: a.viewers == null ? 'none' : '' }, text));
     let side = null;
-    if (a.link) side = el('button', { type: 'button', class: 'chatBtn', title: 'Open ' + name + ' in your browser', 'aria-label': 'Open ' + name, on: { click: () => window.open(a.link, '_blank', 'noopener') } }, MCH.icon('stream'));
+    if (a.link) side = el('button', { type: 'button', class: 'chatBtn', title: 'Open ' + name + ' in your browser', 'aria-label': 'Open ' + name, on: { click: () => window.open(a.link, '_blank', 'noopener') } }, MCH.icon('link'));
     else {
       const on = c.chat !== false;
       side = el('button', { type: 'button', class: 'chatBtn', title: on ? 'Hide chat from ' + name : 'Show chat from ' + name, 'aria-label': 'Chat from ' + name, on: { click: () => MCH.accounts.setChat(a, !on) } }, MCH.icon(on ? 'chat' : 'chatOff'));
       side.setAttribute('aria-pressed', String(on));
     }
-    return el('span', { class: 'acct stat' + (a.off || c.chat === false ? ' quiet' : '') }, main, side);
+    const row = el('span', { class: 'acct stat' + (a.off || c.chat === false ? ' quiet' : '') }, main, side), bg = backOf(a);
+    if (bg && !a.link) { row.classList.add('tinted'); row.style.setProperty('--tint', bg); }
+    return row;
   }
   let lastBoxes = '';
   function renderTop() {
     const list = boxes();
     // Skip identical redraws so a click is never lost to a rebuild.
-    const key = JSON.stringify([settings.demo, list.map((a) => [a.id, a.status, a.note, a.viewers, a.name, a.off, a.link, cfgOf(a)])]);
+    const key = JSON.stringify([settings.demo, list.map((a) => [a.id, a.status, a.note, a.viewers, a.name, a.off, a.link, cfgOf(a)]), settings.colors.bgs]);
     if (key !== lastBoxes) {
       lastBoxes = key;
       const f = document.activeElement && $('accounts').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') || document.activeElement.title : null;
-      $('accounts').replaceChildren(...list.map(box), el('button', { type: 'button', id: 'addAcct', class: 'stat', title: 'Add a stream account', 'aria-label': 'Add account', on: { click: () => MCH.accounts.add() } }, MCH.icon('plus'), el('span', {}, 'Add account')));
+      if (MCH.boxes) MCH.boxes.draw(true); else $('accounts').replaceChildren(...list.map(box));
       if (f) { const b = [...$('accounts').querySelectorAll('button')].find((n) => (n.getAttribute('aria-label') || n.title) === f); if (b) b.focus(); }
       const live = accounts.filter((a) => a.viewers != null && cfgOf(a).total !== false);
-      $('total').replaceChildren(...(live.length && list.length > 1 ? [el('span', { class: 'statMain' }, MCH.icon('people'), el('span', { class: 'statText' }, el('b', {}, live.reduce((n, a) => n + a.viewers, 0).toLocaleString()), el('span', { class: 'acctLine' }, 'Total viewers')))] : []));
+      $('total').replaceChildren(...(live.length ? [MCH.icon('eye'), el('b', {}, live.reduce((n, a) => n + a.viewers, 0).toLocaleString()), el('span', {}, 'watching')] : []));
     }
     // Clean mode can hide the status dots, so the corner button carries trouble.
     const bad = ['error', 'reconnecting'].find((s) => accounts.some((a) => a.status === s));
@@ -85,21 +83,53 @@
   }
   // Uses the biggest of four sizes that leaves most of the dock for chat.
   function fit() {
-    const room = innerHeight * 0.38, root = document.documentElement;
+    place();
+    const room = innerHeight * 0.5, root = document.documentElement;
     for (const s of ['', 'snug', 'tinySize', 'mini']) {
       root.className = s;
-      const cut = [...document.querySelectorAll('.stat b')].some((b) => b.getBoundingClientRect().right > b.closest('.statMain').getBoundingClientRect().right);
-      if (!cut && $('top').offsetHeight + $('live').offsetHeight + $('alert').offsetHeight <= room) break;
+      const strip = $('today');
+      strip.classList.remove('short');
+      if (!strip.hidden && !document.body.classList.contains('statsMode') && strip.lastElementChild && strip.lastElementChild.offsetTop > strip.firstElementChild.offsetTop) strip.classList.add('short');
+      const cut = [...document.querySelectorAll('#top .statMain .bxView, #top .statMain > b')].some((b) => b.getBoundingClientRect().right > b.closest('.statMain').getBoundingClientRect().right + 1);
+      if (!cut && $('top').offsetHeight + $('alert').offsetHeight + $('tabs').offsetHeight <= room) break;
     }
   }
   addEventListener('resize', fit);
 
   function emit(event, data) {
-    if (event === 'message') queue(data);
+    if (event === 'message') { if (hidden(data)) return; queue(data); if (MCH.commands) MCH.commands.onMessage(data); }
     else if (event === 'remove') remove(data);
     else if (event === 'status') { if (accounts.includes(data)) { renderTop(); MCH.accounts.changed(data); } }
+    else if (event === 'badges') redrawBadges(data);
+    else if (event === 'pin') { if (MCH.pins) MCH.pins.set(data.account, data.pin); }
     else if (event === 'authLost') MCH.accounts.lost(data);
+    else if (event === 'news') { if (MCH.raid) MCH.raid.onEvent(data.account, data.type, data.event); if (MCH.activity) MCH.activity.add(data.account, MCH.activityCore.fromTwitch(data.type, data.event)); } else if (event === 'activity') { if (MCH.activity) MCH.activity.add(data.account, data.event); }
   }
+
+  // The word filter: each account's own words, plus words hidden for every account.
+  const filters = new Map();
+  function filterOf(a) {
+    const key = settings.filterWords + '\u0000' + (cfgOf(a).words || '');
+    let f = filters.get(a.id);
+    if (!f || f.key !== key) { f = { key, re: MCH.words.test(settings.filterWords + '\n' + (cfgOf(a).words || '')) }; filters.set(a.id, f); }
+    return f.re;
+  }
+  function hidden(m) {
+    const re = filterOf(m.account);
+    if (!re || m.roles.includes('broadcaster') || !re.test(m.parts.map((p) => p.text).join(''))) return false;
+    m.account.hiddenCount = (m.account.hiddenCount || 0) + 1;
+    if (!settings.filterPeek) return true;
+    m.filtered = true;
+    return false;
+  }
+  // Moderating a TikTok viewer happens in TikTok's own LIVE Producer, signed in as that account.
+  async function tiktokMod(m, what) {
+    const acct = label(m.account), handle = '@' + ((m.account.cfg && m.account.cfg.channel) || m.account.name);
+    const copied = await MCH.copy(m.login);
+    if (!await ask(what + ' ' + m.name + ' (@' + m.login + ')\nThis came from ' + acct + ' (' + handle + ').\n\nTikTok only lets you do this itself, so LIVE Producer opens. Make sure it is signed in as ' + handle + ', then click their name in its chat.' + (copied ? '\n\n@' + m.login + ' is copied, so you can paste it to find them.' : ''), 'Open LIVE Producer')) return;
+    window.open(TT_PRODUCER, '_blank', 'noopener');
+  }
+  const TT_PRODUCER = 'https://livecenter.tiktok.com/producer';
 
   function add(a) { accounts.push(a); renderTop(); a.start(); }
   function drop(a) { a.stop(); const i = accounts.indexOf(a); if (i >= 0) accounts.splice(i, 1); renderTop(); }
@@ -116,8 +146,11 @@
     following = true;
     missed = 0;
     chat.replaceChildren();
+    if (MCH.card) MCH.card.close();
     closeSearch();
     showJump();
+    if (MCH.activity) MCH.activity.reset();
+    if (MCH.pins) MCH.pins.reset();
     if (settings.demo) { add(new MCH.DemoAccount(emit)); add(new MCH.DemoAccount(emit, 'tiktok')); return; }
     await MCH.accounts.connectAll(() => mine === booting && !settings.demo);
   }
@@ -125,6 +158,7 @@
   function applyShown() {
     for (const row of document.querySelectorAll('#chat .line')) if (row.msg) row.hidden = !shows(row.msg.account);
     if (query && !sBar.hidden) runSearch();
+    if (MCH.pins) MCH.pins.draw();
     if (following) toBottom();
   }
 
@@ -199,39 +233,110 @@
   }
 
   function line(m) {
-    const badges = [];
-    if (m.roles.includes('broadcaster')) badges.push(['HOST', 'host']);
-    if (m.roles.includes('moderator') || m.roles.includes('lead_moderator')) badges.push(['MOD', 'mod']);
-    if (m.roles.includes('vip')) badges.push(['VIP', 'vip']);
     const name = el('button', { class: 'name', type: 'button', title: 'Actions for ' + m.name }, m.name);
     name.style.color = nameColor(m);
     const same = m.name.toLowerCase() === m.login;
     if (!same) name.append(el('small', {}, ' (' + m.login + ')'));
-    const body = el('span', { class: 'body' });
-    for (const p of m.parts) {
-      if (p.emote || p.img) {
-        body.append(el('img', { class: 'emote', loading: 'lazy', alt: p.text, title: p.text, src: p.img || 'https://static-cdn.jtvnw.net/emoticons/v2/' + encodeURIComponent(p.emote) + '/default/dark/1.0' }), el('span', { class: 'emoteText' }, p.text));
-      } else body.append(p.mention ? el('b', {}, p.text) : p.text);
+    const body = words(m.replyTo ? unmention(m.parts) : m.parts);
+    if (m.style) body.classList.add(m.style);
+    const isMod = m.roles.includes('moderator') || m.roles.includes('lead_moderator');
+    const row = el('div', { class: 'line' + (m.filtered ? ' filtered' : '') + (m.event ? ' event' : '') + (isMod ? ' isMod' : '') + (m.removed ? ' removed' : '') },
+      m.replyTo ? el('div', { class: 'reply' }, MCH.icon('bubble'), 'Replying to ', mention('@' + m.replyTo.name), ': ' + m.replyTo.text) : null,
+      el('time', { title: MCH.time12(m.at) }, MCH.timeChat(m.at) + ' '), logo(m.account.platform), badges(m),
+      m.event ? MCH.icon(m.event) : '', name, el('span', { class: 'colon' }, m.event ? ' ' : ': '), body);
+    if (m.id && typeof m.account.say === 'function' && !m.account.readOnly) {
+      const r = el('button', { type: 'button', class: 'replyBtn', title: 'Reply to ' + m.name, 'aria-label': 'Reply to ' + m.name, tabIndex: -1, on: { click: (e) => { e.stopPropagation(); MCH.send.reply(m); } } }, MCH.icon('reply'));
+      row.append(r);
+      if (canPin(m.account)) row.append(el('button', { type: 'button', class: 'replyBtn pinBtn', title: 'Pin this message', 'aria-label': 'Pin the message from ' + m.name, tabIndex: -1, on: { click: (e) => { e.stopPropagation(); MCH.pins.pin(m); } } }, MCH.icon('pin')));
     }
-    const isMod = badges.some((b) => b[1] === 'mod');
-    const row = el('div', { class: 'line' + (isMod ? ' isMod' : '') + (m.removed ? ' removed' : '') },
-      m.replyTo ? el('div', { class: 'reply' }, '↪ ' + m.replyTo.name + ': ' + m.replyTo.text) : null,
-      el('time', {}, MCH.time12(m.at) + ' '), logo(m.account.platform),
-      ...badges.map(([t, c]) => el('span', { class: 'badge ' + c }, t)),
-      name, el('span', { class: 'colon' }, ': '), body);
     row.msg = m;
     row.hidden = !shows(m.account);
-    name.addEventListener('click', (e) => { e.stopPropagation(); openMenu(m, e.clientX, e.clientY); });
+    paintRow(row);
+    name.addEventListener('click', (e) => { e.stopPropagation(); closeMenu(); MCH.card.open(m); });
     row.addEventListener('contextmenu', (e) => { e.preventDefault(); openMenu(m, e.clientX, e.clientY); });
     return row;
   }
 
+  // The text of a message: emotes, mentions, cheers and links.
+  function words(parts) {
+    const body = el('span', { class: 'body' });
+    for (const p of parts) {
+      if (p.emote || p.img) {
+        const at = (n) => 'https://static-cdn.jtvnw.net/emoticons/v2/' + encodeURIComponent(p.emote) + '/default/dark/' + n + '.0';
+        const i = el('img', { class: 'emote', loading: 'lazy', alt: p.text, title: p.text, src: p.img || at(1) });
+        if (!p.img) i.srcset = at(1) + ' 1x, ' + at(2) + ' 2x';
+        body.append(i, el('span', { class: 'emoteText' }, p.text));
+      } else if (p.mention) body.append(mention(p.text));
+      else if (p.cheer) body.append(el('b', { class: 'cheer t' + p.cheer }, p.text));
+      else for (const x of MCH.linkify(p.text)) body.append(x.href ? el('a', { href: x.href, class: 'chatLink', rel: 'noopener noreferrer', target: '_blank', title: x.href, on: { click: (e) => openLink(e, x.href) } }, x.text) : x.text);
+    }
+    return body;
+  }
+  // Your own name stands out, as it does on Twitch.
+  function mention(text) {
+    const who = text.replace(/^@/, '').trim().toLowerCase();
+    const me = accounts.some((a) => !a.link && [a.name, a.user && a.user.login, a.user && a.user.display_name].some((n) => n && String(n).toLowerCase() === who));
+    return el('span', { class: 'mention' + (me ? ' me' : '') }, text);
+  }
+  // Twitch repeats the name at the start of a reply. The line above already shows it.
+  function unmention(parts) {
+    if (!parts.length || !parts[0].mention) return parts;
+    const rest = parts.slice(1);
+    if (rest.length && !rest[0].emote && !rest[0].img) rest[0] = Object.assign({}, rest[0], { text: rest[0].text.replace(/^\s+/, '') });
+    return rest.length ? rest : parts;
+  }
+  const canPin = (a) => typeof a.pinned === 'function' && !a.readOnly && a.can('moderator:manage:chat_messages');
+
+  // Drawn badges, for when a platform has no picture to give.
+  const DRAWN = {
+    host: ['Broadcaster', { d: 'M2.5 5.5A1.5 1.5 0 0 1 4 4h6a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 10 14H4a1.5 1.5 0 0 1-1.5-1.5zM12.5 8l3-2v6l-3-2z' }],
+    mod: ['Moderator', { d: 'M14.8 3.2v3.2l-6 5.4 1 1-1.2 1.2-1.7-1.7-2.5 2.5-1.3-1.3 2.5-2.5-1.7-1.7L5.1 8.1l1 1 5.5-5.9z' }],
+    vip: ['VIP', { d: 'M5.3 4h7.4L15.5 7.3 9 14.5 2.5 7.3z' }],
+  };
+  const ROLE = { broadcaster: 'host', moderator: 'mod', lead_moderator: 'mod', vip: 'vip' };
+  function drawnBadge(kind, title) {
+    const b = MCH.svg('0 0 18 18', 'badge drawn ' + kind, DRAWN[kind][1]);
+    b.removeAttribute('aria-hidden');
+    b.setAttribute('role', 'img');
+    b.setAttribute('aria-label', title || DRAWN[kind][0]);
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+    t.textContent = title || DRAWN[kind][0];
+    b.prepend(t);
+    return b;
+  }
+  function badges(m) {
+    const list = m.badges || m.roles.map((r) => ({ set: r }));
+    return el('span', { class: 'badges' }, ...list.map((b) => {
+      const p = m.account.badge && m.account.badge(b), kind = ROLE[b.set];
+      if (!p) return kind ? drawnBadge(kind) : null;
+      const i = el('img', { class: 'badge', alt: p.title, title: p.title, src: p.src, on: { error: () => { if (kind) i.replaceWith(drawnBadge(kind)); else i.remove(); } } });
+      if (p.big) i.srcset = p.src + ' 1x, ' + p.big + ' 2x';
+      return i;
+    }).filter(Boolean));
+  }
+  function redrawBadges(a) {
+    for (const row of document.querySelectorAll('.line')) if (row.msg && row.msg.account === a) { const b = row.querySelector('.badges'); if (b) b.replaceWith(badges(row.msg)); }
+    if (following) toBottom();
+  }
+
+  // Links from viewers are shown in full before they open.
+  async function openLink(e, href) {
+    e.stopPropagation();
+    if (!settings.askLinks) return; // opens by itself
+    e.preventDefault();
+    if (await ask('Open this link?\n' + href, 'Open link')) window.open(href, '_blank', 'noopener');
+  }
+  // Something from the activity feed, shown in chat too.
+  function event(a, e) {
+    queue({ account: a, id: '', at: new Date(e.at), userId: e.userId, login: e.login || e.who.toLowerCase(), name: e.who, color: '', roles: [], parts: [{ text: e.text + (e.moneyText ? ' of ' + e.moneyText : e.cost ? ' (' + e.cost.toLocaleString() + ' points)' : '') + (e.note ? ': ' + e.note : '') }], event: MCH.activity.KINDS[e.kind][0] });
+  }
   function remove(r) {
     flush(); // so a message still waiting to be drawn is marked too
     for (const m of log) {
       if (m.account === r.account && (r.all || (r.id && m.id === r.id) || (r.userId && m.userId === r.userId))) m.removed = true;
     }
     for (const row of document.querySelectorAll('#chat .line, #results .line')) row.classList.toggle('removed', !!row.msg.removed);
+    if (MCH.card) MCH.card.draw();
   }
 
   let lastTop = 0; // where we last put the scroll position ourselves
@@ -246,6 +351,13 @@
   });
   // An emote finishing loading must not push the newest line out of view.
   chat.addEventListener('load', () => { if (following) toBottom(); }, true);
+  // Newest at the top: the chat box is drawn upside down and each line the right way up,
+  // so scrolling and catching up work the same. The wheel is turned round to match.
+  chat.addEventListener('wheel', (e) => {
+    if (settings.chatDir !== 'top' || e.ctrlKey) return;
+    e.preventDefault();
+    chat.scrollTop -= e.deltaMode === 1 ? e.deltaY * 20 : e.deltaY;
+  }, { passive: false });
   new ResizeObserver(() => { if (following) toBottom(); }).observe(chat);
   jump.addEventListener('click', () => { if (detached) renderLatest(); following = true; missed = 0; toBottom(); showJump(); });
 
@@ -420,19 +532,23 @@
 
   function openMenu(m, x, y) {
     const locked = m.account.readOnly;
-    const item = (label, fn, cls) => el('button', { type: 'button', role: 'menuitem', class: cls || '', disabled: !!(locked && !/^(Copy|View)/.test(label)), on: { click: () => { closeMenu(); fn(); } } }, label);
+    const tk = m.account.platform === 'tiktok';
+    const item = (label, fn, cls) => el('button', { type: 'button', role: 'menuitem', class: cls || '', disabled: !!(locked && !/^(Copy|View|Ban on|Mute on)/.test(label)), on: { click: () => { closeMenu(); fn(); } } }, label);
     menu.replaceChildren(
       el('div', { class: 'menuHead' }, m.name),
-      locked ? el('div', { class: 'menuNote' }, locked) : '',
-      item('Timeout 1 minute', () => punish(m, 60, '1 minute')),
-      item('Timeout 10 minutes', () => punish(m, 600, '10 minutes')),
-      item('Timeout 1 hour', () => punish(m, 3600, '1 hour')),
-      item('Timeout custom…', () => customTimeout(m)),
-      item('Ban', () => punish(m, 0), 'danger'),
-      item('Unban / end timeout', () => act(() => m.account.unban(m.userId), m.name + ' can chat again')),
-      item('Delete message', () => act(() => m.account.deleteMessage(m.id), 'Message deleted')),
+      locked && !tk ? el('div', { class: 'menuNote' }, locked) : '',
+      ...(tk ? [item('Mute on TikTok…', () => tiktokMod(m, 'Mute')), item('Ban on TikTok…', () => tiktokMod(m, 'Ban'), 'danger')] : [
+        item('Reply', () => MCH.send.reply(m)),
+        item('Timeout 1 minute', () => punish(m, 60, '1 minute')),
+        item('Timeout 10 minutes', () => punish(m, 600, '10 minutes')),
+        item('Timeout 1 hour', () => punish(m, 3600, '1 hour')),
+        item('Timeout custom…', () => customTimeout(m)),
+        item('Ban', () => punish(m, 0), 'danger'),
+        item('Unban / end timeout', () => act(() => m.account.unban(m.userId), m.name + ' can chat again')),
+        item('Delete message', () => act(() => m.account.deleteMessage(m.id), 'Message deleted'))]),
       item('Copy username', async () => toast(await MCH.copy(m.login) ? 'Copied ' + m.login : 'Could not copy')),
-      item('View profile', () => window.open(m.account.profileUrl(m.login), '_blank', 'noopener')));
+      item('View profile', () => window.open(m.account.profileUrl(m.login), '_blank', 'noopener')),
+      item('View all options', () => MCH.card.open(m)));
     menu.hidden = false;
     menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + 'px';
     menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + 'px';
@@ -448,7 +564,7 @@
     }
   }
 
-  async function punish(m, seconds, label) {
+  async function punish(m, seconds, label) { // label: the length in words
     if (!seconds && settings.confirmBans) {
       const yes = await ask('Ban ' + m.name + ' from ' + m.account.name + '?', 'Ban');
       if (!yes) return;
@@ -518,9 +634,99 @@
 
   // The panel shows Settings, or one of the account pages from accounts.js.
   let page = null;
-  function openPanel(sect) { if (MCH.mod) MCH.mod.close(); if (sect) openSections.add(sect); page = null; panel.hidden = false; panel.scrollTop = 0; renderPanel(); }
-  function openPage(fn) { if (MCH.mod) MCH.mod.close(); page = fn; panel.hidden = false; panel.scrollTop = 0; renderPanel(); }
-  function closePanel() { panel.hidden = true; page = null; }
+  function openPanel(sect) { if (MCH.mod) MCH.mod.close(); group = sect ? SECTION_GROUP[sect] || null : null; if (sect) openSections.add(sect); findText = ''; page = null; setTab('chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); }
+  // t: the tab this page belongs to, if any
+  function openPage(fn, t) { if (MCH.mod) MCH.mod.close(); page = fn; setTab(t || 'chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); }
+  function closePanel() { panel.hidden = true; page = null; if (['stream', 'commands'].includes(tab)) setTab('chat'); }
+  /* tabs: Chat and Activity share the chat area; the others are pages below the tabs */
+  const TABS = { chat: 'tabChat', activity: 'tabActivity', stream: 'tabStream', commands: 'tabCommands', mod: 'mod' };
+  let tab = 'chat';
+  // The tab row as chosen in Settings: order, names, icons or words, top or bottom.
+  const TAB_INFO = { chat: 'Chat', activity: 'Activity', stream: 'Stream', commands: 'Commands', mod: 'Actions' };
+  function arrangeTabs() {
+    const T = settings.tabs, nav = $('tabs');
+    for (const k of T.order) {
+      const b = $(TABS[k]), name = T.names[k] || TAB_INFO[k];
+      nav.append(b);
+      b.hidden = k !== 'chat' && T.hide.includes(k);
+      b.querySelector('span').textContent = name;
+      b.title = name;
+      b.setAttribute('aria-label', name);
+    }
+    nav.className = 'tabs-' + T.style;
+    const bottom = T.where === 'bottom';
+    if (bottom && nav.nextElementSibling !== $('send')) $('send').before(nav);
+    if (!bottom && nav.previousElementSibling !== $('outputs')) $('outputs').after(nav);
+    document.body.classList.toggle('tabsBottom', bottom);
+    if (tab !== 'chat' && $(TABS[tab]).hidden) setTab('chat');
+  }
+  function setTab(t) {
+    tab = t;
+    for (const [k, id] of Object.entries(TABS)) $(id).setAttribute('aria-pressed', String(k === t));
+    layout();
+    if (MCH.activity) MCH.activity.seen();
+    place();
+  }
+  // Chat and Activity together: side by side in a wide dock, one above the other in a tall one.
+  const splitOn = () => settings.split && !document.body.classList.contains('no-activity');
+  function layout() {
+    const wrap = $('chatWrap'), w = wrap.clientWidth, h = wrap.clientHeight, side = w >= 560, fits = side ? h >= 120 : h >= 260;
+    const on = splitOn() && fits && tab !== 'activity';
+    document.body.classList.toggle('split', on);
+    document.body.classList.toggle('sideways', on && side);
+    wrap.style.setProperty('--split', Math.min(75, Math.max(20, settings.splitSize)) + '%');
+    $('splitBar').hidden = !on;
+    $('splitBar').setAttribute('aria-orientation', side ? 'vertical' : 'horizontal');
+    $('activity').hidden = tab !== 'activity' && !on;
+    placeSend();
+  }
+  // The text bar sits under chat. With Activity beside chat it goes under the chat side only,
+  // so Activity runs to the bottom. With newest messages at the top it can go above chat.
+  function placeSend() {
+    const bar = $('send'), wrap = $('chatWrap'), col = $('chatCol'), up = settings.chatDir === 'top' && settings.sendSide;
+    const side = document.body.classList.contains('sideways');
+    document.body.classList.toggle('sendTop', up);
+    document.body.classList.toggle('sendSide', side);
+    if (side) {
+      if (up ? col.firstElementChild !== bar : col.lastElementChild !== bar) { if (up) col.prepend(bar); else col.append(bar); }
+    } else if (up ? bar.nextElementSibling !== wrap : wrap.nextElementSibling !== bar) { if (up) wrap.before(bar); else wrap.after(bar); }
+    const raid = $('raid');
+    if (raid.parentNode !== $('raidSlot') && raid.previousElementSibling !== bar) bar.after(raid);
+  }
+  function setSplit(on) {
+    settings.split = on;
+    MCH.saveSettings();
+    setTab(on || tab !== 'activity' ? 'chat' : tab);
+    if (on && !document.body.classList.contains('split')) toast('Make the dock bigger to see both at once.');
+    if (following) toBottom();
+  }
+  {
+    const barEl = $('splitBar');
+    const size = (v) => { settings.splitSize = Math.round(Math.min(75, Math.max(20, v))); layout(); };
+    barEl.addEventListener('pointerdown', (e) => {
+      const r = $('chatWrap').getBoundingClientRect(), side = document.body.classList.contains('sideways');
+      barEl.setPointerCapture(e.pointerId);
+      const move = (x) => size(side ? (r.right - x.clientX) / r.width * 100 : (x.clientY - r.top) / r.height * 100);
+      const end = () => { barEl.removeEventListener('pointermove', move); MCH.saveSettings(); if (following) toBottom(); };
+      barEl.addEventListener('pointermove', move);
+      barEl.addEventListener('lostpointercapture', end, { once: true });
+    });
+    barEl.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: 4, ArrowDown: 4, ArrowRight: -4, ArrowUp: -4 }[e.key];
+      if (d) { e.preventDefault(); size(settings.splitSize + d); MCH.saveSettings(); }
+    });
+    new ResizeObserver(layout).observe($('chatWrap'));
+  }
+  // Tab pages start under the tabs when there is room, so the tabs stay in reach.
+  function place() {
+    const b = $('tabs').getBoundingClientRect().bottom, room = innerHeight - b > 280 && !settings.clean ? b : 0;
+    panel.style.top = ['stream', 'commands'].includes(tab) ? room + 'px' : '';
+    $('modPage').style.top = room + 'px';
+  }
+  for (const t of ['chat', 'activity']) $(TABS[t]).addEventListener('click', () => { closePanel(); if (MCH.mod) MCH.mod.close(); if (MCH.card) MCH.card.close(); setTab(t); });
+  $('addAcct').addEventListener('click', () => MCH.accounts.add());
+  $('tabStream').addEventListener('click', () => MCH.stream.open());
+  $('tabCommands').addEventListener('click', () => MCH.commands.open());
   $('gear').addEventListener('click', () => (panel.hidden || page ? openPanel() : closePanel()));
 
   function check(label, key, after) {
@@ -532,6 +738,147 @@
   function head(title, mark) {
     return el('div', { class: 'row head' }, el('h2', {}, mark, title), el('button', { type: 'button', on: { click: closePanel } }, 'Close'));
   }
+  // Settings: a home page of groups, each opening its own page. A find box searches every page.
+  let group = null, findText = '';
+  const GROUPS = [
+    ['accounts', 'person', 'Accounts', 'Add and set up Twitch, TikTok, Kick and YouTube'],
+    ['layout', 'split', 'Layout and tabs', 'Top layout, tabs, what shows, clean and stats mode'],
+    ['look', 'pencil', 'Colors and text', 'Backgrounds, name colors, themes and font'],
+    ['chat', 'chat', 'Chat', 'Chat direction, word filter and links'],
+    ['alerts', 'bell', 'Alerts and numbers', 'Activity feed and the numbers each account shows'],
+    ['live', 'stream', 'Go Live, Raid and Ads', 'OBS outputs, Go Live buttons, Raid Random and ads'],
+    ['mod', 'shield', 'Moderation', 'Quick actions, viewer card and bans'],
+    ['about', 'help', 'Help and more', 'Demo chat, help and version'],
+  ];
+  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'alerts', 'Top layout': 'layout', 'TikTok numbers': 'alerts', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
+  function wordFilterSection() {
+    const box = el('textarea', { rows: 4, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from every account' }, settings.filterWords);
+    box.addEventListener('change', () => { settings.filterWords = box.value; MCH.saveSettings(); renderPanel(); });
+    const peek = el('input', { type: 'checkbox', checked: settings.filterPeek });
+    peek.addEventListener('change', () => { settings.filterPeek = peek.checked; MCH.saveSettings(); });
+    const n = MCH.words.list(settings.filterWords).length, counts = accounts.filter((a) => a.hiddenCount).map((a) => label(a) + ': ' + a.hiddenCount).join(', ');
+    return section('Word filter', el('p', { class: 'dim' }, 'Messages with these words are hidden in this dock. Put one word or phrase on each line. A * matches any letters, so spam* hides spammer too. Each account also has its own list in its settings.'),
+      el('label', {}, 'Hide on every account' + (n ? ' (' + n + ')' : ''), box), el('label', { class: 'check' }, peek, 'Show hidden messages faded instead, to check the filter'),
+      el('p', { class: 'dim' }, counts ? 'Hidden since the dock opened: ' + counts + '.' : 'Nothing hidden yet. Your own messages are never hidden.'), el('p', { class: 'dim' }, 'This hides them here only. To stop them on TikTok, use TikTok’s own keyword filter in LIVE settings.'));
+  }
+  function tabsSection() {
+    const T = settings.tabs, save = () => { MCH.saveSettings(); arrangeTabs(); renderPanel(); };
+    const move = (k, d) => { const o = T.order, i = o.indexOf(k), j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; save(); };
+    const icons = { chat: 'chat', activity: 'bell', stream: 'pencil', commands: 'bang', mod: 'shield' };
+    const rows = T.order.map((k, i) => {
+      const on = el('input', { type: 'checkbox', checked: k === 'chat' || (k === 'mod' ? settings.show.mod !== false && !T.hide.includes(k) : !T.hide.includes(k)), disabled: k === 'chat', 'aria-label': 'Show the ' + TAB_INFO[k] + ' tab' });
+      on.addEventListener('change', () => { T.hide = T.hide.filter((x) => x !== k).concat(on.checked ? [] : [k]); if (k === 'mod') settings.show.mod = on.checked; save(); applyLook(); });
+      const name = el('input', { type: 'text', value: T.names[k] || '', placeholder: TAB_INFO[k], maxLength: 16, spellcheck: false, 'aria-label': 'Name for the ' + TAB_INFO[k] + ' tab' });
+      name.addEventListener('change', () => { if (name.value.trim()) T.names[k] = name.value.trim().slice(0, 16); else delete T.names[k]; save(); });
+      const arrow = (d, icon, t) => el('button', { type: 'button', class: 'icon', title: t, 'aria-label': t + ': ' + TAB_INFO[k], disabled: d < 0 ? i === 0 : i === T.order.length - 1, on: { click: () => move(k, d) } }, MCH.icon(icon));
+      return el('div', { class: 'tabRow' + (on.checked ? '' : ' off') }, on, MCH.icon(icons[k]), name, arrow(-1, 'up', 'Move left'), arrow(1, 'down', 'Move right'));
+    });
+    const pick = (key, label, opts) => { const s = el('select', { 'aria-label': label }, ...Object.entries(opts).map(([v, t]) => el('option', { value: v, selected: T[key] === v }, t))); s.addEventListener('change', () => { T[key] = s.value; save(); }); return el('label', { class: 'pickRow' }, el('span', {}, label), s); };
+    return section('Tabs', el('p', { class: 'dim' }, 'Tick the tabs to show, rename them, and use the arrows to change the order. Chat is always there.'), ...rows,
+      pick('style', 'Show', { both: 'Icons and names', icons: 'Icons only', text: 'Names only' }), pick('where', 'Tab row', { top: 'Under the top', bottom: 'Above the text bar' }), pick('start', 'Open on', { chat: 'Chat', activity: 'Activity' }),
+      el('div', { class: 'row left' }, btn('Reset tabs', () => { settings.tabs = MCH.look.copy(MCH.look.defaults.tabs); settings.show.mod = true; save(); applyLook(); })));
+  }
+  // Ads: run one now at the length you pick, see when the next automatic one comes, and snooze it.
+  // Twitch's own ad schedule (minutes per hour) can only be changed in its Creator Dashboard.
+  function adsSection() {
+    const tw = accounts.filter((a) => a.platform === 'twitch' && (a.user || a.demo) && !a.stopped);
+    const len = (n) => { const m = Math.floor(n / 60), x = n % 60; return [m ? m + (m === 1 ? ' minute' : ' minutes') : '', x ? x + ' seconds' : ''].filter(Boolean).join(' '); };
+    const val = el('b', {}, len(settings.adLength));
+    const slide = el('input', { type: 'range', min: 30, max: 180, step: 30, value: settings.adLength, 'aria-label': 'Ad length' });
+    slide.addEventListener('input', () => { settings.adLength = Number(slide.value); val.textContent = len(settings.adLength); });
+    slide.addEventListener('change', () => MCH.saveSettings());
+    const info = el('div', { class: 'adInfo' }, el('p', { class: 'dim' }, tw.length ? 'Reading your ad schedule…' : 'Sign in to Twitch to use ads.'));
+    const when = (t) => { const m = Math.round((t * 1000 - Date.now()) / 60000); return m <= 0 ? 'any moment' : m < 60 ? 'in ' + m + ' min' : 'in ' + Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; };
+    async function readSchedule() {
+      const rows = [];
+      for (const a of tw) {
+        let s = null, why = '';
+        try { s = a.can('channel:read:ads') ? await a.adSchedule() : null; if (!a.can('channel:read:ads')) why = 'Sign out of Twitch and in again to see this'; } catch (e) { why = e.status === 400 || e.status === 403 ? 'Ads are not available on this channel' : e.message; }
+        const snooze = el('button', { type: 'button', disabled: !s || !s.snooze_count || a.viewers == null, title: a.viewers == null ? 'Only while live' : '', on: { click: async () => { if (await MCH.app.act(() => a.snoozeAd(), 'Next ad pushed back 5 minutes')) readSchedule(); } } }, 'Snooze 5 min');
+        rows.push(el('div', { class: 'adRow' }, el('div', { class: 'adHead' }, logo('twitch'), el('b', {}, label(a))),
+          el('p', {}, s && s.next_ad_at ? 'Next automatic ad ' + when(s.next_ad_at) + (s.duration ? ', ' + len(s.duration) : '') : why || (a.viewers == null ? 'No ad is planned while you are offline.' : 'No automatic ad is planned.')),
+          s ? el('p', { class: 'dim' }, (s.snooze_count ?? 0) + ' snoozes left' + (s.snooze_refresh_at ? ', one more ' + when(s.snooze_refresh_at) : '') + (s.preroll_free_time ? '. No pre-rolls for new viewers for ' + Math.round(s.preroll_free_time / 60) + ' min' : '') + '.') : '',
+          el('div', { class: 'row left' }, snooze)));
+      }
+      info.replaceChildren(...rows);
+    }
+    if (tw.length) readSchedule();
+    const runNow = el('button', { type: 'button', class: 'primary', on: { click: async () => {
+      const live = tw.filter((a) => a.viewers != null);
+      if (!live.length) { toast('Ads can only run while you are live on Twitch.'); return; }
+      const a = live.length === 1 ? live[0] : live.find((x) => x.id === settings.todayFrom) || live[0];
+      if (!await ask('Run a ' + len(settings.adLength) + ' ad on ' + label(a) + ' now? Your viewers will see it.', 'Run ad')) return;
+      if (await MCH.app.act(() => a.commercial(settings.adLength), len(settings.adLength) + ' ad started')) readSchedule();
+    } } }, 'Run ad now');
+    const login = tw[0] && tw[0].user ? tw[0].user.login : '';
+    return section('Ads', el('label', { class: 'pickRow' }, el('span', {}, 'Ad length'), slide), el('p', { class: 'adLen' }, 'Ads you run yourself last ', val, '.'), el('div', { class: 'row left' }, runNow, el('button', { type: 'button', on: { click: readSchedule } }, 'Refresh')), info,
+      el('p', { class: 'dim' }, 'Twitch’s own ad schedule, how many ad minutes run each hour, is set in your Creator Dashboard under Ads Manager. Twitch does not let apps change it.'),
+      el('div', { class: 'row left' }, el('button', { type: 'button', on: { click: () => window.open('https://dashboard.twitch.tv/' + (login ? 'u/' + encodeURIComponent(login) + '/' : '') + 'home', '_blank', 'noopener') } }, 'Open Creator Dashboard')));
+  }
+  // Every section, labelled with its group. Built fresh each time so it always shows the current state.
+  function allSections() {
+    const out = [];
+    const put = (g, node) => { if (node) out.push([g, node]); };
+    put('accounts', el('div', { class: 'sectPlain', 'data-title': 'Accounts' }, ...MCH.accounts.list()));
+    if (MCH.boxes) put('layout', MCH.boxes.layoutSection());
+    put('layout', tabsSection());
+    for (const s of lookSections()) put(SECTION_GROUP[s.dataset.title] || 'look', s);
+    if (MCH.pins) put('chat', MCH.pins.settingsSection());
+    put('chat', wordFilterSection());
+    {
+      const pickDir = (v, t, n) => { const on = settings.chatDir === v, b = el('button', { type: 'button', class: 'layPick' + (on ? ' sel' : ''), on: { click: () => { settings.chatDir = v; MCH.saveSettings(); applyLook(); toBottom(); renderPanel(); } } }, el('span', { class: 'layDot' }), el('span', {}, el('b', {}, t), el('small', {}, n))); b.setAttribute('aria-pressed', String(on)); return b; };
+      const prev = (top) => el('div', { class: 'dirMini' }, ...(top ? [el('div', { class: 'dirBar' }, 'text bar'), el('b', {}, 'newest message'), el('div', {}, 'older message'), el('div', {}, 'older message'), el('small', {}, '↓ moves down')] : [el('div', {}, 'older message'), el('div', {}, 'older message'), el('b', {}, 'newest message'), el('div', { class: 'dirBar' }, 'text bar'), el('small', {}, '↑ moves up')]));
+      put('chat', section('Chat direction', el('p', { class: 'dim' }, 'Where new messages appear.'), pickDir('bottom', 'New messages at the bottom', 'Like Twitch. Chat moves up as people talk'), pickDir('top', 'New messages at the top', 'Newest first. Chat moves down'),
+        el('div', { class: 'dirPrev' }, prev(false), prev(true)), check('Put the text bar on the same side as new messages', 'sendSide', applyLook), el('p', { class: 'dim' }, 'So you always type next to the newest message.')));
+    }
+    {
+      const pn = el('input', { type: 'text', value: settings.pointsName, maxLength: 30, 'aria-label': 'Your channel points name' });
+      pn.addEventListener('change', () => { settings.pointsName = pn.value.trim() || 'Channel Points'; pn.value = settings.pointsName; MCH.saveSettings(); });
+      put('chat', section('Chat options', check('Show a link in full before opening it', 'askLinks'), el('label', {}, 'Your channel points name', pn), el('p', { class: 'dim' }, 'Shown on the Bits and points button by the text bar. Twitch does not tell apps this name, so type it as it is on your channel.')));
+    }
+    if (MCH.activity) for (const n of [].concat(MCH.activity.settingsSection())) put('alerts', n);
+    if (MCH.raid) put('live', MCH.raid.settingsSection());
+    if (MCH.boxes) put('alerts', MCH.boxes.numbersSection());
+    if (MCH.live) put('live', MCH.live.settingsSection());
+    put('live', adsSection());
+    put('live', section('More Go Live options', check('Show a button for every output under Go Live', 'liveChips', () => MCH.live.draw(true))));
+    if (MCH.mod) put('mod', MCH.mod.settingsSection());
+    if (MCH.card) put('mod', MCH.card.settingsSection());
+    put('mod', section('Moderation options', check('Ask before banning', 'confirmBans')));
+    put('about', section('More', check('Demo chat (made-up messages)', 'demo', () => { MCH.accounts.cancel(); boot().then(renderPanel); }),
+      el('div', { class: 'row left' }, btn('Open Help', () => { closePanel(); document.getElementById('help').click(); }), btn('Connections', () => MCH.conn.open())),
+      el('p', { class: 'dim' }, 'Multi Chat Hub ' + MCH.version + '. Your settings and sign-ins stay on this PC.')));
+    return out;
+  }
+  function settingsHome() {
+    const find = el('input', { type: 'search', class: 'setFind', placeholder: 'Find a setting', value: findText, 'aria-label': 'Find a setting', spellcheck: false });
+    find.addEventListener('input', () => { findText = find.value; renderPanel(); const f = panel.querySelector('.setFind'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
+    const kids = [head('Settings', MCH.brand()), find];
+    const q = findText.trim().toLowerCase();
+    if (q) {
+      const hits = allSections().filter(([, n]) => n.textContent.toLowerCase().includes(q) || (n.dataset.title || '').toLowerCase().includes(q));
+      hits.forEach(([, n]) => { if (n.tagName === 'DETAILS') n.open = true; });
+      if (hits.some(([g]) => g === 'look' || g === 'layout')) kids.push(sample());
+      kids.push(...(hits.length ? hits.map(([g, n]) => el('div', { class: 'setHit' }, el('small', {}, GROUPS.find((x) => x[0] === g)[2]), n)) : [el('p', { class: 'dim' }, 'Nothing matches. Try another word.')]));
+      return kids;
+    }
+    kids.push(el('div', { class: 'setGroups' }, ...GROUPS.map(([id, icon, title, note]) => el('button', { type: 'button', class: 'setGroup', on: { click: () => { group = id; panel.scrollTop = 0; renderPanel(); } } },
+      MCH.icon(icon), el('span', {}, el('b', {}, title), el('small', {}, note)), MCH.icon('down')))));
+    return kids;
+  }
+  function groupPage() {
+    const g = GROUPS.find((x) => x[0] === group);
+    const back = el('button', { type: 'button', class: 'setBack', on: { click: () => { group = null; panel.scrollTop = 0; renderPanel(); } } }, MCH.icon('up'), 'Settings');
+    const kids = [el('div', { class: 'row head' }, el('h2', {}, MCH.icon(g[1]), g[2]), el('button', { type: 'button', on: { click: closePanel } }, 'Close')), el('div', {}, back)];
+    if (group === 'look') kids.push(sample());
+    if (group === 'accounts') kids.push(el('p', { class: 'dim' }, 'Click an account for its own settings: nickname, colors, background and hidden words.'));
+    const mine = allSections().filter(([x]) => x === group).map(([, n]) => n), folds = mine.filter((n) => n.tagName === 'DETAILS');
+    // A short page shows everything. A long one opens the first part, and any part opened before.
+    if (folds.length <= 2) folds.forEach((n) => { n.open = true; });
+    else if (!folds.some((n) => n.open)) folds[0].open = true;
+    kids.push(...mine);
+    return kids;
+  }
   function renderPanel() {
     if (panel.hidden) return;
     const at = panel.scrollTop, typing = panel.contains(document.activeElement) ? document.activeElement : null;
@@ -541,34 +888,38 @@
       if (typing && panel.contains(typing)) typing.focus(); // the helper's box is kept, so typing goes on
       return;
     }
-    const kids = [head('Settings', MCH.brand()), el('h3', {}, 'Accounts'), ...MCH.accounts.list()];
-    if (MCH.live) kids.push(el('h3', {}, 'OBS'), MCH.live.settingsSection());
-    if (MCH.mod) kids.push(el('h3', {}, 'Twitch actions'), MCH.mod.settingsSection());
-    kids.push(...lookSections());
-    kids.push(el('h3', {}, 'Other'), check('Ask before banning', 'confirmBans'),
-      check('Demo chat (made-up messages)', 'demo', () => { MCH.accounts.cancel(); boot().then(renderPanel); }),
-      el('p', { class: 'dim' }, 'Multi Chat Hub ' + MCH.version));
-    panel.replaceChildren(...kids);
+    panel.replaceChildren(...(group ? groupPage() : settingsHome()));
     panel.scrollTop = at;
   }
 
   /* ---------- look and clean mode ---------- */
 
-  const SHOW = { viewers: 'Viewer counts', total: 'Combined total', live: 'Go Live buttons', mod: 'Moderator button', labels: 'Account names', timestamps: 'Timestamps', logos: 'Platform logos', badges: 'HOST / MOD / VIP badges', emotes: 'Emotes as pictures', replies: 'Reply previews', modHighlight: 'Highlight mods' };
-  const CLEAN = { accounts: 'Accounts and viewer counts', total: 'Combined total', search: 'Search button', live: 'Go Live buttons', mod: 'Moderator button', gear: 'Settings gear', timestamps: 'Timestamps', logos: 'Platform logos', badges: 'Badges', replies: 'Reply previews' };
-  const PRESETS = { Black: '#000000', White: '#ffffff', 'Dark gray': '#1f2126' };
+  const SHOW = { viewers: 'Viewer counts', total: 'All accounts together', live: 'Go Live buttons', today: 'Numbers under each account', send: 'Text bar', raid: 'Raid Random button', labels: 'Account names', timestamps: 'Timestamps', logos: 'Platform logos', badges: 'Badges', pins: 'Pinned messages', emotes: 'Emotes as pictures', replies: 'Reply previews', modHighlight: 'Highlight mods' };
+  const CLEAN = { accounts: 'Accounts and viewer counts', total: 'All accounts together', search: 'Search button', live: 'Go Live buttons', today: 'Today’s numbers', send: 'Text bar', raid: 'Raid Random button', mod: 'Moderator button', gear: 'Settings gear', timestamps: 'Timestamps', logos: 'Platform logos', badges: 'Badges', pins: 'Pinned messages', activity: 'Activity beside chat', replies: 'Reply previews' };
+  const PRESETS = { Twitch: '#18181b', Black: '#000000', White: '#ffffff', 'Dark gray': '#1f2126' };
   const openSections = new Set();
 
   function applyLook() {
     const vis = MCH.look.visible(settings), c = MCH.look.resolved(settings.colors), root = document.documentElement.style;
     for (const [k, on] of Object.entries(vis)) document.body.classList.toggle('no-' + k, !on);
     document.body.classList.toggle('clean', settings.clean);
+    document.body.classList.toggle('statsMode', settings.clean && settings.statsMode);
     for (const k of ['bg', 'text', 'time', 'mod']) root.setProperty('--chat-' + k, c[k]);
     for (const k of ['viewers', 'total']) root.setProperty('--stat-' + k, MCH.look.statColor(settings.colors, k));
     root.setProperty('--chat-font', '"' + settings.font + '", "Segoe UI", sans-serif');
     root.setProperty('--chat-size', settings.size + 'px');
-    for (const row of document.querySelectorAll('.line')) row.querySelector('.name').style.color = nameColor(row.msg);
+    for (const row of document.querySelectorAll('.line')) if (row.msg) paintRow(row);
     $('live').hidden = !vis.live;
+    for (const k of ['today', 'raid', 'send']) $(k).dataset.off = vis[k] ? '' : '1';
+    document.body.classList.toggle('newestTop', settings.chatDir === 'top');
+    placeSend();
+    if (MCH.raid) { MCH.raid.draw(); MCH.raid.drawToday(); }
+    layout();
+    if (MCH.activity) MCH.activity.seen();
+    arrangeTabs();
+    if (MCH.send) MCH.send.draw();
+    if (MCH.pins) MCH.pins.draw();
+    if (MCH.boxes) MCH.boxes.draw(true);
     if (MCH.live) MCH.live.draw(true);
     renderTop();
     if (following) toBottom();
@@ -583,12 +934,14 @@
   addEventListener('pagehide', flushSave);
   MCH.onSettings = () => { applyLook(); applyShown(); if (!settings.demo) MCH.accounts.sync(); if (!panel.hidden) renderPanel(); };
 
-  function setClean(on) { settings.clean = on; MCH.saveSettings(); closeMenu(); applyLook(); }
+  // stats: keep the numbers on screen too
+  function setClean(on, stats) { setTab('chat'); settings.clean = on; settings.statsMode = on && !!stats; MCH.saveSettings(); closeMenu(); applyLook(); }
   $('hide').addEventListener('click', () => setClean(true));
+  $('statsBtn').addEventListener('click', () => setClean(true, true));
   $('corner').addEventListener('click', () => setClean(false));
 
   function section(title, ...kids) {
-    const d = el('details', { class: 'sect', open: openSections.has(title) }, el('summary', {}, title), ...kids);
+    const d = el('details', { class: 'sect', open: openSections.has(title), 'data-title': title }, el('summary', {}, title), ...kids);
     d.addEventListener('toggle', () => { if (d.open) openSections.add(title); else openSections.delete(title); });
     return d;
   }
@@ -612,6 +965,12 @@
       changed();
     });
     return el('div', { class: 'colorRow' }, el('span', {}, label), pick, code);
+  }
+  // A tick, then a color, for a background that may be off.
+  function backRow(text, target, k, done) {
+    const t = el('input', { type: 'checkbox', checked: !!target[k] });
+    t.addEventListener('change', () => { target[k] = t.checked ? (/TikTok/.test(text) ? '#000000' : /Twitch/.test(text) ? '#ffffff' : '#1f2126') : ''; changed(); renderPanel(); });
+    return [el('label', { class: 'check' }, t, text), ...(target[k] ? [color(text + ' background', target, k)] : [])];
   }
   const btn = (label, fn) => el('button', { type: 'button', on: { click: fn } }, label);
   function refreshLook() { changed(); renderPanel(); }
@@ -656,7 +1015,6 @@
         refreshLook();
       })));
     return [
-      el('h3', {}, 'Look'), sample(),
       section('Show / hide', ...toggles(SHOW, 'show')),
       section('Colors',
         color('Chat background', c, 'bg'),
@@ -666,13 +1024,18 @@
         color('Message text', c, 'text'), color('Timestamp', c, 'time'), color('Mod highlight', c, 'mod'),
         ...Object.entries(MCH.look.platforms).map(([p, label]) => color(label + ' names', c.names, p)),
         el('label', { class: 'check' }, own, 'Use each viewer’s own Twitch color'),
+        el('h4', {}, 'Background for each chat'), ...Object.entries(MCH.look.platforms).flatMap(([p, name]) => backRow(name + ' chat', c.bgs, p)),
+        el('p', { class: 'dim' }, 'One account can have its own too, in its settings.'),
         color('Viewer numbers', c.stats, 'viewers'), color('Total number', c.stats, 'total'),
         btn('Reset colors to default', () => { settings.colors = MCH.look.copy(MCH.look.defaults.colors); refreshLook(); })),
       section('Themes', ...themes, name, btn('Save current colors', saveTheme)),
       section('Font', font, el('div', { class: 'colorRow' }, size, sizeText)),
       section('Clean mode hides', ...toggles(CLEAN, 'cleanHide')),
+      ...(MCH.raid ? [section('Stats mode', el('p', { class: 'dim' }, 'Your numbers and chat, nothing else. Pick the numbers, and a color for each. Dark colors are lightened so they stay readable.'), ...MCH.raid.statsSettings(color), el('h4', {}, 'Stats mode hides'), ...toggles(Object.fromEntries(Object.entries(CLEAN).filter(([k]) => k !== 'today')), 'statsHide'))] : []),
     ];
   }
 
-  MCH.app = { accounts, ask, toast, form, act, openPanel, openPage, closePanel, renderPanel, renderTop, head, logo, section, openSections, color, status, boot, add, drop, emit, cfgOf, label, boxes, setClean, searchFor, applyShown, applyLook };
+  arrangeTabs();
+  setTab(settings.tabs.start);
+  MCH.app = { form, arrangeTabs, tiktokMod, TT_PRODUCER, filterOf, setSplit, words, badges, canPin, accounts, ask, toast, form, act, openPanel, openPage, closePanel, renderPanel, renderTop, head, logo, section, openSections, color, backRow, setTab, event, status, boot, add, drop, emit, cfgOf, label, boxes, setClean, punish, customTimeout, history: () => log, searchFor, applyShown, applyLook };
 })();

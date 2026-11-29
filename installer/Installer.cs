@@ -25,6 +25,7 @@ static class Core
     public static bool SkipObsCheck = false; // set only with /config, for testing
 
     public static string Url { get { return "file:///" + Uri.EscapeUriString(Path.Combine(Target, "dock.html").Replace('\\', '/')); } }
+    public static string ActivityUrl { get { return Url.Substring(0, Url.Length - "dock.html".Length) + "activity.html"; } }
     public static bool ObsOpen { get { return !SkipObsCheck && Process.GetProcessesByName("obs64").Length > 0; } }
     public static bool Installed { get { return File.Exists(Path.Combine(Target, "dock.html")); } }
     public static string Version { get { var v = Assembly.GetExecutingAssembly().GetName().Version; return v.Major + "." + v.Minor + "." + v.Build; } }
@@ -68,6 +69,9 @@ static class Core
             dirs.Add(Path.GetDirectoryName(p));
         }
         if (File.Exists(AutoConnect.File_)) File.Delete(AutoConnect.File_);
+        var ask = Path.Combine(Target, "golive.js");
+        if (File.Exists(ask)) File.Delete(ask);
+        if (!SkipObsCheck && File.Exists(Shortcut)) File.Delete(Shortcut);
         dirs.Add(Target);
         var list = new List<string>(dirs);
         list.Sort((a, b) => b.Length - a.Length);
@@ -75,9 +79,36 @@ static class Core
             if (Directory.Exists(d) && Directory.GetFileSystemEntries(d).Length == 0) Directory.Delete(d);
     }
 
+    // TikTok Go Live in the Start menu, only for people with a TikTok output in Aitum.
+    static string Shortcut { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "TikTok Go Live.lnk"); } }
+    static bool HasTikTok()
+    {
+        var dir = Path.Combine(Config, @"basic\profiles");
+        if (!Directory.Exists(dir)) return false;
+        foreach (var f in Directory.GetFiles(dir, "aitum.json", SearchOption.AllDirectories))
+            if (File.ReadAllText(f).IndexOf("tiktok", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+        return false;
+    }
+    static string AddShortcut()
+    {
+        if (SkipObsCheck || !HasTikTok()) return "";
+        try
+        {
+            var type = Type.GetTypeFromProgID("WScript.Shell");
+            var shell = Activator.CreateInstance(type);
+            var link = type.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { Shortcut });
+            var t = link.GetType();
+            t.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { Path.Combine(Target, "TikTokGoLive.exe") });
+            t.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { Target });
+            t.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { "Puts a new TikTok stream key into Aitum and goes live" });
+            t.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
+            return "\n\nTikTok Go Live is in your Start menu.";
+        }
+        catch (Exception) { return "\n\nTikTok Go Live is in " + Target + "."; }
+    }
     // Returns the new line value with our dock added, or the same value if it is already there.
     // key: goes after # in the address, so the dock can unlock the saved OBS connection. Null leaves it as it is.
-    public static string AddDock(string json, string url, string key)
+    public static string AddDock(string json, string url, string key, string title)
     {
         json = json.Trim();
         if (json.Length == 0) json = "[]";
@@ -89,9 +120,14 @@ static class Core
             var changed = new Regex(UrlPattern(url), RegexOptions.IgnoreCase).Replace(old.Value.Replace("\\/", "/"), x => "\"" + url + "#k=" + key + "\"", 1);
             return changed == old.Value ? json : json.Substring(0, old.Index) + changed + json.Substring(old.Index + old.Length);
         }
-        var item = "{\"title\": \"Multi Chat Hub\", \"url\": \"" + url + (key == null ? "" : "#k=" + key) + "\", \"uuid\": \"" + Guid.NewGuid().ToString("N") + "\"}";
+        var item = "{\"title\": \"" + title + "\", \"url\": \"" + url + (key == null ? "" : "#k=" + key) + "\", \"uuid\": \"" + Guid.NewGuid().ToString("N") + "\"}";
         var body = json.Substring(1, json.Length - 2).Trim();
         return "[" + (body.Length == 0 ? item : body + ", " + item) + "]";
+    }
+    static string AddBoth(string json, string key, bool second)
+    {
+        if (second) json = AddDock(json, ActivityUrl, null, "Multi Chat Hub Activity");
+        return AddDock(json, Url, key, "Multi Chat Hub");
     }
     public static string RemoveDock(string json, string url)
     {
@@ -124,7 +160,8 @@ static class Core
     }
 
     // Changes only the dock line, and backs the file up first. Returns the backup's name, or null if nothing changed.
-    public static string EditIni(bool add, string key)
+    // second: also adds the Activity dock, which is done once so removing it in OBS sticks.
+    public static string EditIni(bool add, string key, bool second)
     {
         var path = Ini();
         if (path == null)
@@ -139,7 +176,7 @@ static class Core
         string now;
         if (m.Success)
         {
-            var value = add ? AddDock(m.Groups[1].Value, Url, key) : RemoveDock(m.Groups[1].Value, Url);
+            var value = add ? AddBoth(m.Groups[1].Value, key, second) : RemoveDock(RemoveDock(m.Groups[1].Value, Url), ActivityUrl);
             if (value == m.Groups[1].Value.Trim()) return null;
             now = text.Substring(0, m.Index) + Key + value + text.Substring(m.Index + m.Length);
         }
@@ -147,7 +184,7 @@ static class Core
         {
             if (!add) return null;
             var sec = Regex.Match(text, "(?m)^\\[BasicWindow\\][^\\r\\n]*(\\r?\\n)?");
-            var line = Key + AddDock("[]", Url, key) + nl;
+            var line = Key + AddBoth("[]", key, second) + nl;
             if (sec.Success) now = text.Insert(sec.Index + sec.Length, (sec.Value.EndsWith("\n") ? "" : nl) + line);
             else now = text + (text.Length == 0 || text.EndsWith("\n") ? "" : nl) + "[BasicWindow]" + nl + line;
         }
@@ -163,6 +200,7 @@ static class Core
     public static string Install()
     {
         if (ObsOpen) throw new InvalidOperationException("Close OBS first (check the system tray too), then try again.");
+        var second = !File.Exists(Path.Combine(Target, "activity.html"));
         CopyFiles();
         string note = "", key = null;
         if (AutoConnect.Wanted)
@@ -171,13 +209,14 @@ static class Core
             try { key = AutoConnect.Prepare(SavedKey()); note = key == null ? "\n\nOBS's connection settings were not found. Open OBS once, close it, and run this again to connect by itself." : "\n\nThe dock will connect to OBS by itself."; }
             catch (Exception e) { key = null; note = "\n\nIt could not set up the OBS connection: " + e.Message; }
         }
-        var b = EditIni(true, key);
-        return "Installed. Open OBS and tick Docks > Multi Chat Hub if it is not showing." + note + (b == null ? "" : "\n\nOBS's settings were backed up as " + b + ".");
+        var b = EditIni(true, key, second);
+        note += AddShortcut();
+        return "Installed. Open OBS and tick Docks > Multi Chat Hub if it is not showing. Docks > Multi Chat Hub Activity is your alerts on their own." + note + (b == null ? "" : "\n\nOBS's settings were backed up as " + b + ".");
     }
     public static string Uninstall()
     {
         if (ObsOpen) throw new InvalidOperationException("Close OBS first (check the system tray too), then try again.");
-        var b = EditIni(false, null);
+        var b = EditIni(false, null, false);
         RemoveFiles();
         return "Removed." + (b == null ? "" : "\n\nOBS's settings were backed up as " + b + ".");
     }
@@ -338,7 +377,7 @@ class Setup : Form
         }
         else
         {
-            body.Height = 140;
+            body.Height = 150;
             head.Text = done ? "Done" : "Not done";
             body.Text = result;
             next.Text = "Close";

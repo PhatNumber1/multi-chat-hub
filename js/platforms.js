@@ -38,6 +38,7 @@
     }
     closeSocket() { for (const t of ['alive', 'ping']) { clearTimeout(this.timers.get(t)); this.timers.delete(t); } const w = this.ws; this.ws = null; if (w) { w.onclose = w.onmessage = w.onerror = null; w.close(); } }
     stop() { this.stopped = true; for (const t of this.timers.values()) clearTimeout(t); this.closeSocket(); }
+    activity(e) { if (e && !this.stopped) this.emit('activity', { account: this, event: e }); }
     message(m) { if (!this.stopped) this.emit('message', Object.assign({ account: this, roles: [], color: '', replyTo: null }, m)); }
   }
 
@@ -54,12 +55,28 @@
     if (at < text.length) out.push({ text: text.slice(at) });
     return out;
   }
-  function kickMessage(d) {
+  // Kick sends its own badge pictures with each message.
+  function kickBadges(id, subs) {
+    const ok = (u) => (/^https:\/\/(files|ext\.cdn)\.kick\.com\//.test(u || '') ? u : ''), list = (x) => (Array.isArray(x) ? x : []);
+    const plain = list(id.badges).map((b) => {
+      const best = b.type === 'subscriber' && list(subs).filter((s) => s.months <= (b.count || 1)).sort((x, y) => y.months - x.months)[0];
+      return { set: b.type, title: b.text || b.type, src: ok(best && best.badge_image && best.badge_image.src) };
+    });
+    const extra = list(id.badges_v2).filter((b) => b.selected !== false && ok(b.image_url) && !plain.some((p) => p.set === b.name)).map((b) => ({ set: String(b.name), title: String(b.name), src: b.image_url }));
+    return plain.concat(extra);
+  }
+  function kickPin(d) {
+    const m = d && (d.message || d.pinned_message), by = d && (d.pinned_by || d.pinnedBy) || {};
+    if (!m || !m.id) return null;
+    const x = kickMessage(m);
+    return { id: x.id, by: String(by.username || ''), name: x.name, login: x.login, userId: x.userId, at: x.at, ends: String(d.finish_at || ''), parts: x.parts };
+  }
+  function kickMessage(d, subs) {
     const s = d.sender || {}, id = s.identity || {}, meta = d.metadata || {};
     const plain = (t) => kickParts(String(t || '')).map((p) => p.text).join('');
     return {
       id: d.id, at: d.created_at, userId: String(s.id), login: String(s.username || '').toLowerCase(), name: String(s.username || '?'), color: id.color || '',
-      roles: (Array.isArray(id.badges) ? id.badges : []).map((b) => b.type), parts: kickParts(String(d.content || '')),
+      roles: (Array.isArray(id.badges) ? id.badges : []).map((b) => b.type), badges: kickBadges(id, subs), parts: kickParts(String(d.content || '')),
       replyTo: d.type === 'reply' && meta.original_sender ? { name: meta.original_sender.username, text: plain(meta.original_message && meta.original_message.content) } : null,
     };
   }
@@ -84,17 +101,35 @@
       if (this.stopped) return;
       if (j.user && j.user.username) this.name = j.user.username;
       this.room = j.chatroom.id;
+      this.channelId = j.id;
+      this.subBadges = j.subscriber_badges;
+      this.readPin();
       this.live(j);
       this.later('views', 45000, () => this.poll());
       this.open();
     }
-    live(j) { this.setViewers(j.livestream && j.livestream.is_live ? j.livestream.viewer_count : null); }
+    live(j) {
+      const l = j.livestream && j.livestream.is_live ? j.livestream : null, cat = l && Array.isArray(l.categories) && l.categories[0];
+      this.info = l ? { title: String(l.session_title || ''), category: cat ? String(cat.name || '') : '' } : null;
+      if (Number.isFinite(Number(j.followers_count)) && j.followers_count !== null) this.followers = Number(j.followers_count);
+      this.startedAt = l ? String(l.start_time || l.created_at || '').replace(' ', 'T').replace(/(\d)$/, '$1Z') : null;
+      this.setViewers(j.livestream && j.livestream.is_live ? j.livestream.viewer_count : null);
+    }
     async poll() {
       try {
         const r = await fetch('https://kick.com/api/v2/channels/' + encodeURIComponent(this.cfg.channel.toLowerCase().replace(/_/g, '-')), { credentials: 'omit' });
         if (r.ok) this.live(await r.json());
       } catch { /* keep the last count */ }
       this.later('views', 45000, () => this.poll());
+    }
+    badge(b) { return b.src ? { src: b.src, big: '', title: b.title } : null; }
+    setPin(p) { if (!this.stopped) { this.emit('pin', { account: this, pin: p }); } }
+    async readPin() {
+      try {
+        const r = await fetch('https://kick.com/api/v2/channels/' + encodeURIComponent(this.channelId) + '/messages', { credentials: 'omit' });
+        const j = r.ok ? await r.json() : {}, d = j.data || j;
+        if (!this.stopped) this.setPin(kickPin(d.pinned_message));
+      } catch { /* the next pin still arrives by itself */ }
     }
     open() {
       if (this.stopped) return;
@@ -111,6 +146,7 @@
         switch (m.event) {
           case 'pusher:connection_established':
             ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'chatrooms.' + this.room + '.v2' } }));
+            if (this.channelId) ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: 'channel.' + this.channelId } }));
             this.later('ping', 60000, () => this.ping(ws));
             break;
           case 'pusher:ping': ws.send(JSON.stringify({ event: 'pusher:pong', data: {} })); break;
@@ -122,10 +158,13 @@
               this.later('retry', 900000, () => this.open());
             }
             break;
-          case 'App\\Events\\ChatMessageEvent': if (d.id && this.once(d.id)) this.message(kickMessage(d)); break;
+          case 'App\\Events\\ChatMessageEvent': if (d.id && this.once(d.id)) this.message(kickMessage(d, this.subBadges)); break;
+          case 'App\\Events\\PinnedMessageCreatedEvent': this.setPin(kickPin(d)); break;
+          case 'App\\Events\\PinnedMessageDeletedEvent': this.setPin(null); break;
           case 'App\\Events\\MessageDeletedEvent': if (d.message) this.emit('remove', { account: this, id: d.message.id }); break;
           case 'App\\Events\\UserBannedEvent': if (d.user) this.emit('remove', { account: this, userId: String(d.user.id) }); break;
           case 'App\\Events\\ChatroomClearEvent': this.emit('remove', { account: this, all: true }); break;
+          default: if (MCH.activityCore) this.activity(MCH.activityCore.fromKick(m.event, d));
         }
       };
       ws.onclose = () => { if (ws === this.ws) this.lost(); };
@@ -187,18 +226,19 @@
         if (this.target.video) ids = [this.target.video];
         else {
           if (!this.uploads) {
-            const q = { part: 'snippet,contentDetails' };
+            const q = { part: 'snippet,contentDetails,statistics' };
             if (this.target.channel) q.id = this.target.channel; else q.forHandle = this.target.handle;
             const c = ((await this.api('channels', q)).items || [])[0];
             if (this.stopped) return;
             if (!c) { this.setStatus('error', 'YouTube has no channel with this name'); return; }
             this.uploads = c.contentDetails.relatedPlaylists.uploads;
+            if (c.statistics && !c.statistics.hiddenSubscriberCount && c.statistics.subscriberCount != null) this.subscribers = Number(c.statistics.subscriberCount);
             this.name = c.snippet.title;
           }
           const p = await this.api('playlistItems', { part: 'contentDetails', playlistId: this.uploads, maxResults: 8 });
           ids = (p.items || []).map((x) => x.contentDetails.videoId);
         }
-        const v = ids.length ? (await this.api('videos', { part: 'snippet,liveStreamingDetails', id: ids.join(',') })).items || [] : [];
+        const v = ids.length ? (await this.api('videos', { part: 'snippet,liveStreamingDetails,statistics', id: ids.join(',') })).items || [] : [];
         if (this.stopped) return;
         const open = v.filter((x) => x.liveStreamingDetails && x.liveStreamingDetails.activeLiveChatId && !x.liveStreamingDetails.actualEndTime);
         const now = open.find((x) => x.liveStreamingDetails.actualStartTime) || open[0];
@@ -211,6 +251,7 @@
           return;
         }
         this.video = now.id;
+        this.info = { title: String((now.snippet || {}).title || '') };
         this.chat = now.liveStreamingDetails.activeLiveChatId;
         this.page = null;
         this.count(now);
@@ -222,10 +263,15 @@
         if (wait != null) this.later('find', wait, () => this.find());
       }
     }
-    count(v) { const d = v.liveStreamingDetails; this.setViewers(d.actualStartTime ? Number(d.concurrentViewers || 0) : null); }
+    count(v) {
+      const d = v.liveStreamingDetails;
+      this.startedAt = d.actualStartTime || null;
+      if (v.statistics && v.statistics.likeCount != null) this.likes = Number(v.statistics.likeCount);
+      this.setViewers(d.actualStartTime ? Number(d.concurrentViewers || 0) : null);
+    }
     async poll() {
       try {
-        const v = ((await this.api('videos', { part: 'liveStreamingDetails', id: this.video })).items || [])[0];
+        const v = ((await this.api('videos', { part: 'liveStreamingDetails,statistics', id: this.video })).items || [])[0];
         if (v && v.liveStreamingDetails && !v.liveStreamingDetails.actualEndTime) this.count(v);
       } catch { /* keep the last count */ }
       this.later('views', 60000, () => this.poll());
@@ -246,7 +292,11 @@
         for (const x of j.items || []) {
           const t = x.snippet && x.snippet.type;
           if (t === 'userBannedEvent') { const u = (x.snippet.userBannedDetails || {}).bannedUserDetails; if (u) this.emit('remove', { account: this, userId: u.channelId }); } else if (t === 'tombstone') this.emit('remove', { account: this, id: x.id });
-          else if (x.snippet && x.snippet.displayMessage && this.once(x.id)) this.message(youtubeMessage(x));
+          else if (x.snippet && x.snippet.displayMessage && this.once(x.id)) {
+            const e = MCH.activityCore && MCH.activityCore.fromYouTube(x);
+            if (e) this.activity(e);
+            if (!e || t === 'superChatEvent') this.message(youtubeMessage(x));
+          }
         }
         if (j.offlineAt) { this.ended(); return; }
         this.backoff = 2000;
@@ -273,9 +323,98 @@
     return { id: String(c.msgId || ''), at: t > 1e12 ? t : Date.now(), userId: String(u.userId || u.id || login), login: login.toLowerCase(), name: String(u.nickname || login || '?'), roles, parts: [{ text: String(d.comment || d.content || '') }] };
   }
   const tiktokViewers = (d) => { const n = Number(d.viewerCount != null ? d.viewerCount : d.total); return Number.isFinite(n) ? n : null; };
+  // Followers and likes of a TikTok profile, or null when the answer is not one.
+  function tiktokProfile(j) {
+    const s = j && j.user && j.user.stats, n = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);
+    return s ? { followers: n(s.follower_count), following: n(s.following_count), likes: n(s.like_count), videos: n(s.video_count) } : null;
+  }
+  const TT_SAVED = 'mch.tiktokStats', TT_LIVE = 'mch.tiktokLive', TT_EVERY = 1800000; // how often the profile is read
   class TikTokAccount extends Base {
-    constructor(cfg, emit, key) { super(cfg, emit); this.key = key; this.readOnly = 'TikTok is read-only in this dock'; }
-    start() { this.emit('status', this); this.open(); }
+    constructor(cfg, emit, key) { super(cfg, emit); this.key = key; this.readOnly = 'TikTok is read-only in this dock'; this.live = this.fresh(); this.profile = null; this.profileNote = ''; }
+    start() {
+      this.emit('status', this);
+      try { const v = JSON.parse(localStorage.getItem(TT_SAVED) || '{}')[this.cfg.channel.toLowerCase()]; if (v && typeof v === 'object') this.profile = v; } catch { /* read again below */ }
+      this.later('profile', 1500, () => this.readProfile());
+      this.open();
+    }
+    // Counted from zero for each LIVE. TikTok itself sends the whole LIVE's likes, views and followers.
+    fresh(room) { return { room: room || '', start: 0, peak: null, visits: null, likes: null, follows: 0, shares: 0, gifts: 0, coins: 0, subs: 0, comments: 0, top: null }; }
+    // Every message names its LIVE. The same LIVE after a restart carries on from what was counted.
+    inRoom(room) {
+      room = /^\d{5,30}$/.test(String(room || '')) && String(room) !== '0' ? String(room) : '';
+      if (!room || room === this.live.room) return;
+      const had = this.live.room;
+      let old = null;
+      try { old = (JSON.parse(localStorage.getItem(TT_LIVE) || '{}') || {})[this.cfg.channel.toLowerCase()]; } catch { /* starts at zero */ }
+      if (old && typeof old === 'object' && old.room === room) {
+        const now = this.live;
+        this.live = this.fresh(room);
+        for (const k of ['start', 'peak', 'visits', 'likes']) this.live[k] = Number(now[k]) || (Number.isFinite(old[k]) ? old[k] : this.live[k]);
+        for (const k of ['follows', 'shares', 'gifts', 'coins', 'subs', 'comments']) this.live[k] = (Number(old[k]) || 0) + now[k];
+        this.live.peak = Math.max(Number(old.peak) || 0, now.peak || 0) || null;
+        this.live.top = now.top || (old.top && typeof old.top.name === 'string' ? { name: old.top.name.slice(0, 60), coins: Number(old.top.coins) || 0 } : null);
+      } else if (had) this.live = this.fresh(room);
+      else this.live.room = room;
+    }
+    keepLive() {
+      if (!this.live.room || this.keepTimer) return;
+      this.keepTimer = true;
+      this.later('keep', 3000, () => {
+        this.keepTimer = false;
+        try { const all = JSON.parse(localStorage.getItem(TT_LIVE) || '{}') || {}; all[this.cfg.channel.toLowerCase()] = this.live; localStorage.setItem(TT_LIVE, JSON.stringify(all)); } catch { /* not kept */ }
+      });
+    }
+    // The first message describes the LIVE. Its layout differs between versions, so known names are looked for.
+    roomInfo(d) {
+      const r = d.roomInfo || d.room_info || d.data || d, st = (r && r.stats) || {}, o = (r && r.owner) || d.user || {};
+      if (!r || typeof r !== 'object') return;
+      if (typeof r.title === 'string') this.info = { title: r.title.slice(0, 200) };
+      this.inRoom(r.id_str || r.roomId || r.room_id || r.id);
+      const first = (...v) => { for (const x of v) if (Number(x) > 0) return Number(x); return null; }, L = this.live;
+      const t = first(r.create_time, r.createTime, r.start_time, r.startTime);
+      if (t) { const ms = t > 1e12 ? t : t * 1000; if (ms < Date.now() + 60000 && Date.now() - ms < 172800000) L.start = ms; }
+      const views = first(st.total_user, st.totalUser, r.total_user, r.totalViewers), likes = first(r.like_count, r.likeCount, st.like_count, st.likeCount, r.totalLikes);
+      L.visits = Math.max(L.visits || 0, views || 0) || null;
+      L.likes = Math.max(L.likes || 0, likes || 0) || null;
+      const f = first(o.follow_info && o.follow_info.follower_count, o.followInfo && o.followInfo.followerCount, o.followers);
+      if (f) this.profile = Object.assign({}, this.profile, { followers: f });
+      const v = first(r.user_count, r.userCount, r.currentViewers);
+      if (v && this.viewers == null) { L.peak = Math.max(L.peak || 0, v); this.setViewers(v); }
+    }
+    async readProfile() {
+      if (this.stopped) return;
+      this.readAt = Date.now();
+      let wait = TT_EVERY;
+      try {
+        const r = await fetch('https://tiktok.eulerstream.com/tiktok/users/' + encodeURIComponent(this.cfg.channel) + '/profile', { headers: { 'x-api-key': this.key }, credentials: 'omit' });
+        const j = await r.json().catch(() => null), p = r.ok ? tiktokProfile(j) : null;
+        if (this.stopped) return;
+        if (p) {
+          this.profile = Object.assign(p, { at: Date.now() });
+          this.profileNote = '';
+          try { const all = JSON.parse(localStorage.getItem(TT_SAVED) || '{}') || {}; all[this.cfg.channel.toLowerCase()] = this.profile; localStorage.setItem(TT_SAVED, JSON.stringify(all)); } catch { /* not kept */ }
+        } else if (r.status === 429) { this.profileNote = 'The free plan’s limit is used up for now'; wait = 3600000; }
+        else if (r.status === 401 || r.status === 403) this.profileNote = 'This Euler Stream key cannot read the profile' + (j && j.message ? ': ' + String(j.message).slice(0, 120) : '');
+        else this.profileNote = r.status === 404 ? 'TikTok has no account with this name' : 'TikTok did not answer';
+      } catch { if (this.stopped) return; this.profileNote = 'Could not reach Euler Stream'; wait = 300000; }
+      this.later('profile', wait, () => this.readProfile());
+    }
+    count(type, d, e) {
+      this.inRoom((d.common || d.event || {}).roomId);
+      const L = this.live, n = (v) => (Number(v) > 0 ? Number(v) : null), up = (k, v) => { if (v) L[k] = Math.max(L[k] || 0, v); };
+      if (!L.start) L.start = Date.now();
+      if (type === 'WebcastRoomUserSeqMessage') {
+        up('peak', tiktokViewers(d));
+        up('visits', n(d.totalUser));
+        const best = (d.ranksList || d.ranks || d.topViewers || []).filter((x) => x && x.user && n(x.coinCount)).sort((x, y) => y.coinCount - x.coinCount)[0];
+        if (best) L.top = { name: String(best.user.nickname || best.user.uniqueId || best.user.displayId || '').slice(0, 60), coins: Number(best.coinCount) };
+      } else if (type === 'WebcastLikeMessage') up('likes', n(d.totalLikeCount) || n(d.total));
+      else if (type === 'WebcastChatMessage') L.comments++;
+      if (e) {
+        if (e.kind === 'follows') { L.follows++; const f = n(d.followCount); if (f && this.profile) this.profile.followers = f; } else if (e.kind === 'shares') L.shares++; else if (e.kind === 'subs') L.subs++; else if (e.kind === 'gifts') { L.gifts += e.gifts || 1; L.coins += e.coins || 0; }
+      }
+      this.keepLive();
+    }
     open() {
       if (this.stopped) return;
       this.closeSocket();
@@ -290,7 +429,12 @@
         if (this.status !== 'ok' || this.note !== 'Connected, read-only') this.setStatus('ok', 'Connected, read-only');
         for (const m of Array.isArray(j.messages) ? j.messages : [j]) {
           const d = m.data || {};
-          if (m.type === 'WebcastChatMessage') { const x = tiktokMessage(d); if (x.parts[0].text && (!x.id || this.once(x.id))) this.message(x); } else if (m.type === 'WebcastRoomUserSeqMessage') this.setViewers(tiktokViewers(d));
+          if (m.type === 'WebcastChatMessage') { const x = tiktokMessage(d); if (x.parts[0].text && (!x.id || this.once(x.id))) { this.count(m.type, d); this.message(x); } } else if (m.type === 'WebcastRoomUserSeqMessage') { this.count(m.type, d); this.setViewers(tiktokViewers(d)); }
+          else if (m.type === 'roomInfo') this.roomInfo(d); else if (MCH.activityCore) {
+            if (m.type === 'WebcastLikeMessage') this.info = Object.assign({}, this.info, { likes: Number(d.totalLikeCount || d.total) || 0 });
+            const e = MCH.activityCore.fromTikTok(m.type, d);
+            if (!e || !e.id || this.once(m.type + e.id)) { this.count(m.type, d, e); this.activity(e); }
+          }
         }
       };
       ws.onclose = (e) => { if (ws === this.ws) { this.closeSocket(); this.closed(e.code); } };
@@ -300,6 +444,7 @@
       this.setViewers(null);
       const wait = (status, note, ms) => { this.setStatus(status, note); if (ms) this.later('retry', ms, () => this.open()); };
       // Each try counts toward the free daily limit, so waiting for a LIVE is slow on purpose.
+      if (code === 4404 || code === 4005) this.live = this.fresh(); // that LIVE is over
       if (code === 4404 || code === 4005) wait('ok', 'Not live. Checks every 3 minutes', 180000);
       else if (code === 4401) wait('error', 'Euler Stream did not accept the key');
       else if (code === 4403) wait('error', 'This key is not allowed to read this account');
@@ -348,5 +493,5 @@
     stop() {}
   }
 
-  MCH.platforms = { INFO, KickAccount, YouTubeAccount, TikTokAccount, StillAccount, handle, youtubeTarget, kickMessage, youtubeMessage, tiktokMessage, tiktokViewers, youtubeHours, linkUrl, clean };
+  MCH.platforms = { INFO, KickAccount, YouTubeAccount, TikTokAccount, StillAccount, handle, youtubeTarget, kickMessage, kickPin, youtubeMessage, tiktokMessage, tiktokViewers, tiktokProfile, youtubeHours, linkUrl, clean };
 })();

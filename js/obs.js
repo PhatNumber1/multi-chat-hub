@@ -52,7 +52,12 @@
         this.missed = 0;
         this.failAll();
         if (this.stopped) return;
-        if (ev.code === 4009) { this.set('error', 'OBS did not accept that WebSocket password'); return; }
+        if (ev.code === 4009) {
+          this.set('error', 'OBS did not accept that WebSocket password');
+          if (this.onRefused) this.onRefused();
+          this.timer = setTimeout(() => this.start(), 30000);
+          return;
+        }
         this.set('reconnecting', this.reached ? 'Lost the connection to OBS, retrying' : 'Cannot reach OBS WebSocket, retrying');
         this.timer = setTimeout(() => this.start(), this.backoff);
         this.backoff = Math.min(this.backoff * 2, 15000);

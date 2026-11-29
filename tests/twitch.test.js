@@ -62,7 +62,7 @@ test('connects, subscribes and reads viewers', async () => {
   const w = await connected();
   assert.equal(w.acct.status, 'ok');
   assert.equal(w.acct.viewers, 7);
-  assert.equal(w.calls.filter((c) => c.path.endsWith('/subscriptions')).length, 4);
+  assert.equal(w.calls.filter((c) => c.path.endsWith('/subscriptions')).length, 6);
 });
 
 test('delivers a message once even when Twitch repeats it', async () => {
@@ -116,7 +116,7 @@ test('a server move keeps chat going without resubscribing', async () => {
   w.sockets[1].send(welcome('s1')); await settle();
   assert.equal(w.sockets[0].closed, true);
   assert.equal(w.acct.status, 'ok');
-  assert.equal(w.calls.filter((c) => c.path.endsWith('/subscriptions')).length, 4);
+  assert.equal(w.calls.filter((c) => c.path.endsWith('/subscriptions')).length, 6);
   assert.equal(w.events.filter(([e]) => e === 'message').length, 1);
 });
 
@@ -127,7 +127,7 @@ test('a dropped connection turns yellow, reconnects and resubscribes', async () 
   w.timers.filter((t) => !t.dead).pop().fn();
   w.sockets[1].send(welcome('s2')); await settle();
   assert.equal(w.acct.status, 'ok');
-  assert.equal(w.calls.filter((c) => c.path.endsWith('/subscriptions')).length, 8);
+  assert.equal(w.calls.filter((c) => c.path.endsWith('/subscriptions')).length, 12);
 });
 
 test('refused chat permission is red and does not loop', async () => {

@@ -118,3 +118,14 @@ test('one account can have its own color', () => {
   assert.equal(L.nameColor(m, L.defaults.colors, '#ffff00'), '#ffff00');
   assert.equal(L.nameColor(m, L.defaults.colors, ''), L.defaults.colors.names.kick);
 });
+
+test('Stats mode hides its own list, always shows the numbers, and turns off with clean mode', () => {
+  const s = L.sanitize({ clean: true, statsMode: true, show: { today: false }, sendTo: ['a', 5, 'b'], statsShow: 'no' });
+  const v = L.visible(s);
+  assert.equal(v.today, true);
+  assert.equal(v.accounts, false);
+  assert.equal(v.send, false);
+  assert.deepEqual(plain(s.sendTo), ['a', 'b']);
+  assert.ok(s.statsShow.includes('viewers'));
+  assert.ok(L.contrast(L.onBox('#000000'), '#2b2d35') >= 4.5);
+});

@@ -2,124 +2,127 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.7.0.** Several accounts at once (Twitch, Kick, YouTube, TikTok), Go Live buttons, a Moderator page, look settings, clean mode and chat search. Twitch sign-in and the automatic OBS connection work inside OBS. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.11.8.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
-![Demo chat](docs/chat.png)
+![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.7.0.exe` from the Releases page and follow the steps.
-3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**.
+2. Run `MultiChatHub-Setup-0.11.8.exe` from the Releases page and follow the steps.
+3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
-The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds one entry to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
+The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
 
-By hand instead: put this folder somewhere permanent, then in OBS open **Docks > Custom Browser Docks** and add the full path of `dock.html`, for example `file:///C:/MultiChatHub/dock.html`.
+After updating from 0.9.0 or older, sign out of Twitch in the dock and in again once, so Twitch allows the new features (emotes, hype trains, ads and charity).
 
-## Help and the Helper
+## The top
 
-The **?** button at the top opens Help: a setup checklist that ticks itself, step-by-step guides with links, and how everything works.
+Everything added together, then each account with its own numbers. Pick one of four layouts in **Settings > Layout and tabs > Top layout**:
 
-At the top of it is the **Helper**. Type what you want, such as "set it up for me", "add kick somename", "hide tiktok chat", "make the text bigger" or "check everything", and it does it. It asks before anything goes live, bans or deletes. It is a list of rules, not an online AI, so it is free and nothing you type leaves your PC.
+| Layout | What it looks like |
+|---|---|
+| Boxes | A box with all accounts together, then a box per account |
+| Scoreboard | One big viewer number, then a table with a row per account |
+| Switcher | A row of totals, then pick an account to see all its numbers in big tiles |
+| Folding rows | A ring split by platform, then a slim row per account that opens |
 
-![Help](docs/help.png)
+| Platform | Numbers |
+|---|---|
+| Twitch | Watching now, peak today, new followers, followers, new subs, subscribers, bits today |
+| TikTok | Watching now, total views, likes, new followers, followers, gifts, diamonds, top gifter. Offline: followers, video likes, following |
+| Kick | Watching now, peak today, new followers, followers, new subs, gifts |
+| YouTube | Watching now, peak today, subscribers, likes, new members, Super Chats |
 
-## Connection lights
-
-OBS and every account have a live light: green check connected, yellow reconnecting, red needs you. If one drops for more than a moment, a bar at the top says when, even in clean mode. Click the **OBS** light for a page with every connection and what happened.
-
-![Connected](docs/connected.png)
+Pick the numbers in **Settings > Alerts and numbers > Account numbers**. Gifts, bits and subs are counted while the dock is open. TikTok's LIVE numbers carry on if OBS restarts during a LIVE.
 
 ## Add your accounts
 
-Choose **Add account** at the top of the dock. Each account gets its own box with its viewer count.
+Choose **+** at the top of the dock.
 
 | Platform | What you get | What it needs |
 |---|---|---|
-| Twitch | Chat, viewers, moderation | Sign in (see below) |
+| Twitch | Chat, viewers, sending, moderation | Sign in (see below) |
 | Kick | Chat and viewers, read-only | The channel name |
 | YouTube | Chat and viewers, read-only | Your own free YouTube API key |
-| TikTok | Chat and viewers, read-only | Your own free Euler Stream key |
+| TikTok | Chat, viewers and profile numbers, read-only | Your own free Euler Stream key |
 | Instagram, Facebook, Rumble, Trovo, X, other | A box that opens the page | A name or link |
 
 - The **chat bubble** on a box shows or hides that account's chat.
-- Click a box for its own settings: nickname, on or off, chat, viewer count, total, name color, order and remove.
+- Click an account's name for its own settings: nickname, colors, background and hidden words.
 - Instagram sends live comments only to a web server with an app Meta approved, so a dock inside OBS cannot read them.
 - Kick and TikTok use unofficial connections. They can stop working when those sites change something.
-- YouTube's free daily limit lasts about 5.4 hours of chat at the normal pace. A slider in the account's settings slows it down to last longer.
-
-![Add account](docs/add-account.png)
-![One account's settings](docs/account.png)
 
 ### Twitch
 
 1. Go to https://dev.twitch.tv/console/apps and choose **Register Your Application**.
 2. OAuth Redirect URL: `http://localhost`. Category: any. **Client Type: Public.**
 3. Copy the **Client ID**. There is no secret to copy.
-4. In the dock choose **Add account > Twitch**, paste it and choose **Sign in to Twitch**. Enter the code at the Twitch page it shows.
+4. In the dock choose **+ > Twitch**, paste it and choose **Sign in to Twitch**. Enter the code at the Twitch page it shows.
 
-To add a second Twitch account, log in to that account in your browser first.
+To try the dock without signing in, turn on **Demo chat** in **Settings > Help and more**.
 
-To try the dock without signing in, turn on **Demo chat** in its settings.
+## Chat
 
-## Using it
+- It looks like Twitch's own chat: real Twitch and Kick badges, times like 1:04, "Replying to @name", your own name highlighted.
+- New messages can come in at the bottom (like Twitch) or at the top: **Settings > Chat > Chat direction**.
+- The **pinned message** shows at the top. Point at a Twitch message and click the pin to pin it for 30 seconds to 30 minutes, until the stream ends, or kept pinned until you unpin it.
+- Click a name for the **viewer card** with every moderation option. TikTok names have Ban and Mute, which open TikTok LIVE Producer for that account.
+- The **word filter** hides messages with your words, for every account or one account.
+- Links open after showing the full address. Each chat can have its own background.
 
-- Click a name, or right-click a message, for actions.
-- Scroll up to pause chat. **Jump to latest** resumes.
-- Dot colors: green connected, yellow reconnecting, red needs attention (hover for why).
+## Typing
 
-## Go Live buttons
+The box at the bottom works like Twitch's: your badges on the left (click for every badge on each Twitch account), emotes, and announcements. Under it: the chat picker, Bits and points (opens your rewards and Power-ups), End Stream / Raid Random, Quick Actions, settings and **Chat**.
 
-They sit under the viewer counts and control OBS itself: its own stream, recording, replay buffer and virtual camera, plus every output in Aitum Stream Suite if you use it.
+Only Twitch can be typed into from the dock. In the chat picker, TikTok, Kick and YouTube open their own chat to type in, signed in as you.
 
-**The installer connects them by itself.** Leave **Connect to OBS by itself** ticked and there is no password to copy. It turns on OBS's WebSocket server if it is off (after a backup) and keeps its password on. If you change that password later, run the installer again.
+## Activity
 
-By hand instead:
+Follows, subs, gifts, bits, raids, Channel Points and more from every account, in one feed:
 
-1. In OBS, open **Tools > WebSocket Server Settings**, turn the server on and choose **Show Connect Info**.
-2. Copy the **Server Password**. In the dock, open the gear, then **Go Live**, paste it and choose **Connect to OBS**.
+- Today's totals and your top 3 supporters across all platforms.
+- Filters with counts, search, and cards with the amount, a quick **Thank** and **Shout out**.
+- Follows that come in together are one row. Big alerts glow and can play a sound only you hear.
+- Show it in its own tab, **beside chat**, or in its own OBS dock (**Docks > Multi Chat Hub Activity**). Then alerts stop repeating in chat.
+- Everything is chosen in **Settings > Alerts and numbers**: look, what shows per platform, big-alert limits, the Thank message, sound and how long to keep alerts.
 
-- **Go Live** asks where. Only the main stream is ticked the first time, and your choice is remembered. The main stream starts first.
-- Each button starts or ends one stream. The arrow opens every output, with clips, chapters, file splits and pause.
-- Under the gear you can rename, hide or tag each output with its canvas.
-- Adding outputs or changing stream keys is still done in OBS or Aitum. The dock never asks OBS for stream keys.
+![Activity](docs/activity.png)
+![Beside chat](docs/beside-chat.png)
 
-![Go Live](docs/go-live.png)
+## Tabs
 
-## Moderator page
+**Chat**, **Activity**, **Stream** (title, category, tags, language and labels for Twitch, with presets), **Commands** (your own chat commands, and your StreamElements ones) and **Actions**. Reorder, rename, hide or move the tab row in **Settings > Layout and tabs > Tabs**.
 
-The shield button opens every Twitch action the dock can do, with a tab per signed-in Twitch account. Choose which ones show under the gear, in **Moderator page**. Actions that only work while live, or that your sign-in does not allow, are greyed out with the reason. A few things Twitch keeps to its own site are links marked "Opens Twitch".
+## Quick Actions
 
-If you signed in before 0.4.0, sign out and in again once so Twitch allows the new actions.
+The **Actions** tab is every Twitch action the dock can do, in Twitch's colors: Stream, Community, Chat, Monetize, Safety and People. Press **Edit** to add or remove them, like Twitch's own quick actions. Actions Twitch keeps to its own site are marked "Opens Twitch".
 
-![Moderator page](docs/moderator.png)
+![Quick Actions](docs/quick-actions.png)
 
-## Look and clean mode
+## Go Live, Raid and Ads
 
-Open the gear for show/hide toggles, colors, saved themes, font and font size. Changes apply at once and are saved.
+The Go Live button controls OBS itself: its stream, recording, replay buffer and virtual camera, plus every output in Aitum Stream Suite. **The installer connects it by itself**, with no password to copy. If OBS refuses the connection or restarts, the dock tries the installer's saved connection again, and **Reconnect** puts OBS and every account back in one click.
 
-- **Keep text readable automatically** adjusts text and name colors to the background. Turn it off to use your exact colors.
-- If a color picker does not open inside OBS, type the code (like `#1a2b3c`) beside it.
-- The button beside the gear turns on clean mode. The small corner button brings everything back, and turns yellow or red if a connection has trouble.
-- Themes save colors only, not the font.
-- The boxes pick the biggest of four sizes that leaves most of the dock for chat.
+- **Raid Random** finds a live channel like yours, you approve it, and your stream ends once Twitch confirms the raid.
+- **Ads** (Settings > Go Live, Raid and Ads): a length slider for ads you run yourself, your next automatic ad with snoozes left, and Snooze. Twitch's own ad schedule is changed in its Creator Dashboard.
+- **TikTok Go Live** in your Start menu puts a new TikTok stream key into Aitum Stream Suite and goes live.
 
-## Search
+![Ads](docs/ads.png)
 
-Click the magnifier, or press Ctrl+F with the dock focused (this also works in clean mode).
+## Settings
 
-- Several words: all must appear, in any order. `"quoted text"`: exact phrase. `from:name`: username only.
-- Filter by platform or account. The arrows, or Enter and Shift+Enter, move through matches.
-- Click a result to see it in chat with the messages around it. **Jump to latest** returns to live chat.
-- Click a name or right-click a result for moderation.
+Eight pages with a search box: Accounts, Layout and tabs, Colors and text, Chat, Alerts and numbers, Go Live Raid and Ads, Moderation, and Help and more. Stats mode and clean mode hide everything but chat and your numbers.
 
-Search covers messages received since the dock opened (about the last 30,000). Closing OBS clears it.
+![Settings](docs/settings.png)
 
-![Search](docs/search.png)
+## Help and the Helper
+
+The **?** button opens Help: a setup checklist, step-by-step guides with links, and the **Helper**. Type what you want, such as "add kick somename" or "make the text bigger", and it does it. It asks before anything goes live, bans or deletes. It is a list of rules, not an online AI, so nothing you type leaves your PC.
 
 ## Where your sign-in is kept
 
-On your PC, encrypted, inside OBS's own browser storage. The OBS WebSocket password and your YouTube and TikTok keys are kept the same way. The installer's saved OBS connection is locked in `connect.js`, and the key that opens it is only in OBS's own settings, in your Windows user folder. Nothing readable is ever in this folder. This stops casual reading, not malware running as you. If the dock is unused for about 30 days, Twitch asks you to sign in again.
+On your PC, encrypted, inside OBS's own browser storage. The OBS WebSocket password and your YouTube, TikTok and StreamElements keys are kept the same way. The installer's saved OBS connection is locked in `connect.js`, and the key that opens it is only in OBS's own settings, in your Windows user folder. Nothing readable is ever in this folder. This stops casual reading, not malware running as you.
 
 ## For developers
 

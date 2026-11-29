@@ -36,10 +36,10 @@
   MCH.auto = {
     has: !!m,
     // Each saved connection is used once, so Forget password and typed changes stick.
-    async use() {
+    async use(force) {
       if (!m) return false;
       const saved = await load();
-      if (!saved || saved.tag === MCH.settings.obsAuto) return false;
+      if (!saved || (!force && saved.tag === MCH.settings.obsAuto)) return false;
       const o = await unlock(m[1], saved);
       if (!o) return false;
       await MCH.secrets.set('obs', o.password);

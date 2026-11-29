@@ -4,32 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multi Chat Hub</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src https://static-cdn.jtvnw.net https://files.kick.com; connect-src ws://127.0.0.1:* https://id.twitch.tv https://api.twitch.tv wss://eventsub.wss.twitch.tv https://kick.com wss://ws-us2.pusher.com https://www.googleapis.com wss://ws.eulerstream.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src https://static-cdn.jtvnw.net https://files.kick.com https://ext.cdn.kick.com; connect-src ws://127.0.0.1:* https://id.twitch.tv https://api.twitch.tv wss://eventsub.wss.twitch.tv https://kick.com wss://ws-us2.pusher.com https://www.googleapis.com https://api.streamelements.com https://tiktok.eulerstream.com wss://ws.eulerstream.com; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="css/dock.css">
 </head>
 <body>
 <header id="top">
   <div class="bar">
-    <div>
-      <button id="find" class="icon" title="Search chat (Ctrl+F)" aria-label="Search chat"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM15.7 15.7 21 21"/></svg></button>
-      <button id="mod" class="icon" title="Moderator page" aria-label="Moderator page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.5v6c0 4.7-3.2 8.3-8 10-4.8-1.7-8-5.3-8-10v-6z"/></svg></button>
-    </div>
-    <span id="status" role="status"></span>
-    <div>
+    <div class="barLeft">
+      <span id="status" role="status"></span>
+      <span id="total" title="Total viewers"></span>
       <span id="demoTag" hidden>Demo</span>
+    </div>
+    <div class="barIcons">
+      <button id="addAcct" class="icon" title="Add a stream account" aria-label="Add account"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="find" class="icon" title="Search chat (Ctrl+F)" aria-label="Search chat"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM15.7 15.7 21 21"/></svg></button>
       <button id="help" class="icon" title="Help and setup" aria-label="Help"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.3 9.4a2.8 2.8 0 1 1 4.1 2.4c-.9.5-1.4 1.1-1.4 2.1M12 17v.1"/></svg></button>
+      <button id="statsBtn" class="icon" title="Stats mode: your numbers and chat" aria-label="Stats mode"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg></button>
       <button id="hide" class="icon" title="Clean mode: show only chat" aria-label="Clean mode"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5H3.5V9M15 3.5h5.5V9M9 20.5H3.5V15M15 20.5h5.5V15"/></svg></button>
       <button id="gear" class="icon" title="Settings" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM12 5.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 0 0 0-13.2zM12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
     </div>
   </div>
-  <div id="stats">
-    <div id="total" class="stat" title="Total viewers"></div>
-    <div id="accounts"></div>
-  </div>
+  <section id="live" aria-label="Go Live"></section>
+  <div id="overall" hidden aria-label="All accounts together"></div>
+  <div id="stats"><div id="accounts"></div></div>
+  <div id="today" hidden aria-label="Today’s numbers"></div>
 </header>
 <div id="alert" role="alert" hidden></div>
-<section id="live" aria-label="Go Live"></section>
 <section id="outputs" hidden aria-label="All outputs"></section>
+<nav id="tabs" aria-label="Pages">
+  <button id="tabChat" type="button" class="tab" title="Chat" aria-label="Chat"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8 8 0 0 1-8 8H4.5l1.7-3.3A8 8 0 1 1 21 11.5z"/></svg><span>Chat</span></button>
+  <button id="tabActivity" type="button" class="tab" title="Activity" aria-label="Activity"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></svg><span>Activity</span><b id="activityCount"></b></button>
+  <button id="tabStream" type="button" class="tab" title="Stream info" aria-label="Stream info"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg><span>Stream</span></button>
+  <button id="tabCommands" type="button" class="tab" title="Commands" aria-label="Commands"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v10M8 19v.1M14 8h6M14 13h6M14 18h4"/></svg><span>Commands</span></button>
+  <button id="mod" type="button" class="tab" title="Quick actions" aria-label="Quick actions"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.5v6c0 4.7-3.2 8.3-8 10-4.8-1.7-8-5.3-8-10v-6z"/></svg><span>Actions</span></button>
+</nav>
 <section id="search" hidden aria-label="Search chat">
   <div class="sRow">
     <input id="sText" type="text" placeholder="Word, &quot;exact phrase&quot; or from:name" aria-label="Search chat" spellcheck="false">
@@ -45,17 +53,28 @@
 </section>
 <div id="results" class="chatLook" hidden aria-label="Search results"></div>
 <main id="chatWrap">
+  <div id="chatCol">
+  <section id="pins" hidden aria-label="Pinned messages"></section>
+  <div id="chatBox">
   <div id="chat" class="chatLook" role="log" aria-label="Chat"></div>
+    <button id="jump" hidden>Jump to latest</button>
+  </div>
+  </div>
+  <div id="splitBar" role="separator" tabindex="0" aria-label="Resize Activity" title="Drag to resize" hidden></div>
+  <section id="activity" hidden aria-label="Activity feed"></section>
   <button id="corner" title="Show everything" aria-label="Show everything"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5H3.5V9M15 3.5h5.5V9M9 20.5H3.5V15M15 20.5h5.5V15"/></svg></button>
-  <button id="jump" hidden>Jump to latest</button>
 </main>
+<section id="send" hidden aria-label="Send a message"></section>
+<section id="raid" hidden aria-label="Raid Random" aria-live="polite"></section>
 <section id="modPage" hidden aria-label="Moderator"></section>
 <section id="panel" hidden aria-label="Settings"></section>
+<section id="card" hidden aria-label="Viewer"></section>
 <div id="menu" role="menu" hidden></div>
 <div id="toast" role="status" hidden></div>
 <dialog id="dialog"></dialog>
 <script src="js/config.js"></script>
 <script src="js/util.js"></script>
+<script src="js/cmdcore.js"></script>
 <script src="js/look.js"></script>
 <script src="js/search.js"></script>
 <script src="js/store.js"></script>
@@ -68,6 +87,16 @@
 <script src="js/accounts.js"></script>
 <script src="js/live.js"></script>
 <script src="js/mod.js"></script>
+<script src="js/activity.js"></script>
+<script src="js/pins.js"></script>
+<script src="js/card.js"></script>
+<script src="js/stream.js"></script>
+<script src="js/commands.js"></script>
+<script src="js/raid.js"></script>
+<script src="js/boxes.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/send.js"></script>
+<script src="js/golive.js"></script>
 <script src="js/conn.js"></script>
 <script src="js/bot.js"></script>
 <script src="js/help.js"></script>

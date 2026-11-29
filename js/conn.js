@@ -96,6 +96,7 @@
     bar.dataset.text = text;
     bar.className = kind;
     bar.replaceChildren(MCH.icon(kind), el('span', {}, text),
+      kind !== 'ok' && MCH.live ? el('button', { type: 'button', on: { click: () => MCH.live.reconnect() } }, 'Reconnect') : '',
       kind === 'ok' ? '' : el('button', { type: 'button', on: { click: open } }, 'Details'),
       el('button', { type: 'button', 'aria-label': 'Hide this message', title: 'Hide this message', on: { click: () => { watch.dismiss(); hide(); } } }, '✕'));
     bar.hidden = false;
@@ -143,6 +144,7 @@
     const p = el('div', { id: 'connHistory', class: 'card' });
     drawHistory(p);
     return [head('Connections', MCH.icon('wait')), el('p', {}, 'Every light here is live. A bar also appears at the top of the dock when one drops.'),
+      MCH.live ? el('div', { class: 'row left' }, el('button', { type: 'button', class: 'primary', on: { click: () => MCH.live.reconnect() } }, 'Reconnect everything')) : '',
       ...[...watch.items.values()].map((i) => el('button', { type: 'button', class: 'connRow', on: { click: () => (i.id === 'obs' ? openPanel('Go Live') : MCH.accounts.open(i.id)) } }, light(i.id, i.name))),
       el('h3', {}, 'What happened since the dock opened'), p];
   }

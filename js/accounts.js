@@ -2,7 +2,7 @@
   'use strict';
   // Adding, connecting and setting up stream accounts.
   const { el, settings } = MCH;
-  const { accounts, ask, toast, openPage, closePanel, renderPanel, renderTop, head, logo, color, boot, add: start, drop, emit, cfgOf, label, applyShown, applyLook } = MCH.app;
+  const { accounts, ask, toast, openPage, closePanel, renderPanel, renderTop, head, logo, color, backRow, boot, add: start, drop, emit, cfgOf, label, applyShown, applyLook } = MCH.app;
   const { INFO, KickAccount, YouTubeAccount, TikTokAccount, StillAccount, clean, youtubeHours } = MCH.platforms;
   let login = null; // Twitch sign-in in progress: { id, cancelled, code, uri, error }
   let openId = null, adding = null;
@@ -213,6 +213,12 @@
       own.addEventListener('change', () => { c.color = own.checked ? settings.colors.names[c.platform] : ''; save(); applyLook(); renderPanel(); });
       card.push(el('label', { class: 'check' }, own, 'Use its own name color'));
       if (c.color) card.push(color('Name color', c, 'color'));
+      card.push(...backRow('Its own chat background', c, 'bg'));
+      const words = el('textarea', { rows: 3, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from this account' }, c.words);
+      words.addEventListener('change', () => { c.words = words.value; save(); renderPanel(); });
+      const n = MCH.words.list(c.words).length, live = a && a.hiddenCount;
+      card.push(el('label', {}, 'Hide messages with these words' + (n ? ' (' + n + ')' : ''), words), el('p', { class: 'dim' }, 'Only for this account. One word or phrase on each line, * matches any letters.' + (live ? ' Hidden since the dock opened: ' + live + '.' : '')));
+      if (c.platform === 'tiktok') card.push(el('div', { class: 'row left' }, button('Open LIVE Producer to ban or mute', () => window.open(MCH.app.TT_PRODUCER, '_blank', 'noopener'))), el('p', { class: 'dim' }, 'Sign it in as @' + c.channel + '. To ban someone, right-click them in chat or open their card.'));
     }
     kids.push(el('h3', {}, 'This account'), el('div', { class: 'card' }, ...card));
 
@@ -306,6 +312,17 @@
   }
   function setOn(id, on) { const c = find(id); if (!c) return; c.on = on; save(); if (on) connect(c); else disconnect(id); renderTop(); }
   function reconnect(id) { const c = find(id); if (c && c.on) connect(c); }
+  // Everything that is not plainly fine connects again now: dropped, refused, or not seen live.
+  function reconnectDown() {
+    if (settings.demo) return 0;
+    let n = 0;
+    for (const c of settings.accounts) {
+      if (!c.on || MCH.platforms.INFO[c.platform].kind === 'link') continue;
+      const a = accounts.find((x) => x.id === c.id);
+      if (!a || a.status !== 'ok' || (c.platform !== 'twitch' && a.viewers == null)) { connect(c); n++; }
+    }
+    return n;
+  }
   async function removeById(id) { const c = find(id); if (c) await remove(c, true); return !find(id); }
 
   /* ---------- in Settings ---------- */
@@ -327,7 +344,7 @@
     if (a.platform === 'twitch' && a.user && cfgOf(a).channel !== a.name && find(a.id)) { find(a.id).channel = a.name; save(); }
   }
 
-  MCH.accounts = { add, open, setChat, list, changed, cancel, sync, connectAll, lost, hasKey, quickAdd, setOn, reconnect, removeById };
+  MCH.accounts = { add, open, setChat, list, changed, cancel, sync, connectAll, lost, hasKey, quickAdd, setOn, reconnect, reconnectDown, removeById };
   applyLook();
   boot();
 })();

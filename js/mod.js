@@ -49,30 +49,6 @@
   }
   const toggle = (key, name) => (a, c) => mode(a, name + ' is ' + (c[key] ? 'off' : 'on'), { [key]: !c[key] });
 
-  async function editInfo(a) {
-    const i = await read(() => a.channelInfo());
-    if (!i) return;
-    const v = await form('Edit stream info for ' + a.name, [text('title', 'Title', 140, i.title), text('game', 'Category', 0, i.game_name), text('tags', 'Tags, separated by commas', 0, (i.tags || []).join(', '))], 'Save');
-    if (!v) return;
-    await run(async () => {
-      const body = {}, tags = v.tags.split(',').map((t) => t.trim()).filter(Boolean);
-      if (v.title.trim() !== i.title) {
-        if (!v.title.trim()) throw new Error('the title cannot be empty');
-        body.title = v.title.trim();
-      }
-      if (tags.join() !== (i.tags || []).join()) {
-        if (tags.length > 10) throw new Error('Twitch allows up to 10 tags');
-        body.tags = tags;
-      }
-      if (v.game.trim().toLowerCase() !== (i.game_name || '').toLowerCase()) {
-        const g = v.game.trim() ? await a.findCategory(v.game.trim()) : { id: '0' };
-        if (!g) throw new Error('no Twitch category called ' + v.game.trim());
-        body.game_id = g.id;
-      }
-      if (!Object.keys(body).length) throw new Error('nothing was changed');
-      await a.setChannelInfo(body);
-    }, 'Stream info saved');
-  }
   async function poll(a) {
     const list = await read(() => a.polls());
     if (!list) return;
@@ -190,20 +166,38 @@
     draw();
   }
   const opens = (name) => ({ name, run: manager, note: () => 'Opens Twitch' });
+  async function adBreak(a, n) {
+    const t = n % 60 ? (n >= 60 ? Math.floor(n / 60) + 'm ' : '') + (n % 60) + 's' : n / 60 + 'm';
+    if (await ask('Run a ' + t + ' ad break on ' + a.name + ' now? Your viewers will see it.', 'Run ad')) await run(() => a.commercial(n), t + ' ad break started');
+  }
+  // What each quick action does, shown when choosing them, like Twitch's own list.
+  const DESC = { info: 'Update the title, category, tags and more', clip: 'Save that shareworthy moment', marker: 'Mark a moment to find it later', ad: 'Pick a length, then run ads',
+    ad30: 'Run up to 30 seconds of ads', ad60: 'Run up to 60 seconds of ads', ad90: 'Run up to 90 seconds of ads', ad120: 'Run up to 120 seconds of ads', ad150: 'Run up to 150 seconds of ads', ad180: 'Run up to 180 seconds of ads',
+    snooze: 'Push your next ad back 5 minutes', sponsor: 'Your sponsored campaigns', discount: 'Start a subscription discount', raid: 'Send your viewers to another channel', stopraids: 'Turn off incoming raids for an hour',
+    queue: 'Channel Points requests waiting for you', unraid: 'Stop a raid during its countdown', poll: 'Ask your viewers a question', predict: 'Viewers guess how something turns out', shout: 'Point your viewers at another channel',
+    announce: 'A highlighted message in chat', goals: 'Your follower and sub goals', together: 'Bring guests onto your stream', shared: 'Share chat with other channels', rewards: 'Your Channel Points rewards', hype: 'See your Hype Train', charity: 'Your charity campaign',
+    follow: 'Only followers can chat', subs: 'Only subs and mods can chat', emote: 'No words, just emotes', slow: 'Limit how often people can send', unique: 'No copy-paste spam', delay: 'Hold messages a moment before they show', clear: 'Clear chat history in one click', verify: 'Only verified accounts can chat',
+    shield: 'Defend your channel in one click', automod: 'How strict AutoMod is', terms: 'Words nobody can say', unbans: 'People asking to be unbanned', ban: 'Ban someone by name', timeout: 'Time someone out by name', unban: 'Let someone chat again',
+    warn: 'Warn someone before banning', watch: 'Watch or restrict someone', mod: 'Make someone a moderator', unmod: 'Take moderator away', vip: 'Make someone a VIP', unvip: 'Take VIP away', manager: 'Twitch Stream Manager', channel: 'Your Twitch channel', popout: 'Twitch chat in its own window', addLink: 'Add any page as a shortcut' };
+  const COLOR = { Stream: '#7b4fe0', Community: '#b31a8f', Chat: '#2266e0', Monetize: '#0f8a5f', Safety: '#d6332d', People: '#14818f', Shortcuts: '#5b5e6b' };
+  const ICON = { info: 'pencil', clip: 'record', marker: 'pin', ad: 'bag', ad30: 'bag', ad60: 'bag', ad90: 'bag', ad120: 'bag', ad150: 'bag', ad180: 'bag', snooze: 'clock', sponsor: 'star', discount: 'gift', raid: 'people', stopraids: 'shield', queue: 'pts', unraid: 'close', poll: 'chart', predict: 'line',
+    shout: 'mega', announce: 'popper', goals: 'star', together: 'personPlus', shared: 'chat', rewards: 'pts', hype: 'line', charity: 'heart', follow: 'heart', subs: 'star', emote: 'smile', slow: 'clock', unique: 'chat', delay: 'clock', clear: 'trash', verify: 'ok', shield: 'shield', automod: 'gear', terms: 'bang',
+    unbans: 'person', ban: 'bad', timeout: 'clock', unban: 'ok', warn: 'bad', watch: 'eye', mod: 'shield', unmod: 'person', vip: 'gem', unvip: 'person', manager: 'link', channel: 'link', popout: 'popout', addLink: 'plus' };
+  let editing = false, kind = '', find = '';
   const CHAT = 'moderator:manage:chat_settings', BANS = 'moderator:manage:banned_users';
 
   // Every action. scope: the permission it needs. live: the channel must be live.
   // on: for switches, whether it is on. off: why it can never work from here.
   const GROUPS = [
     ['Stream', 'stream', {
-      info: { name: 'Edit stream info', scope: 'channel:manage:broadcast', run: editInfo },
+      info: { name: 'Edit stream info', scope: 'channel:manage:broadcast', run: (a) => MCH.stream.open(a.id) },
       clip: { name: 'Make a clip', scope: 'clips:edit', live: true, run: clip },
       marker: { name: 'Add a marker', scope: 'channel:manage:broadcast', live: true, run: async (a) => { const v = await form('Add a stream marker', [text('d', 'Note (optional)', 140)], 'Add'); if (v) await run(() => a.marker(v.d.trim()), 'Marker added'); } },
-      ad: { name: 'Run an ad', scope: 'channel:edit:commercial', live: true, run: async (a) => { const v = await form('Run an ad on ' + a.name, [select('s', 'Length', [['30', '30 seconds'], ['60', '1 minute'], ['90', '1.5 minutes'], ['120', '2 minutes'], ['150', '2.5 minutes'], ['180', '3 minutes']])], 'Run ad'); if (v) await run(() => a.commercial(Number(v.s)), 'Ad starting'); } },
-      snooze: { name: 'Snooze next ad', scope: 'channel:manage:ads', live: true, run: (a) => run(() => a.snoozeAd(), 'Next ad pushed back 5 minutes') },
     }],
     ['Community', 'heart', {
       raid: { name: 'Raid a channel', scope: 'channel:manage:raids', run: raid },
+      stopraids: opens('Stop raids for 1 hour'),
+      queue: { name: 'Reward requests', note: () => 'Opens Twitch', run: (a) => go('https://www.twitch.tv/popout/' + encodeURIComponent(a.user ? a.user.login : a.name.toLowerCase()) + '/reward-queue') },
       unraid: { name: 'Cancel raid', scope: 'channel:manage:raids', run: (a) => run(() => a.cancelRaid(), 'Raid cancelled') },
       poll: { name: 'Poll', scope: 'channel:manage:polls', run: poll },
       predict: { name: 'Prediction', scope: 'channel:manage:predictions', run: predict },
@@ -224,6 +218,18 @@
       unique: { name: 'Unique messages only', scope: CHAT, on: (c) => c.unique_chat_mode, run: toggle('unique_chat_mode', 'Unique messages only') },
       delay: { name: 'Chat delay', scope: CHAT, on: (c) => c.non_moderator_chat_delay, note: (c) => (c.non_moderator_chat_delay ? c.non_moderator_chat_delay_duration + ' s' : ''), run: delay },
       clear: { name: 'Clear chat', red: true, scope: 'moderator:manage:chat_messages', run: async (a) => { if (await ask('Clear all of ' + a.name + '’s chat? This cannot be undone.', 'Clear chat')) await run(() => a.clearChat(), 'Chat cleared'); } },
+    }],
+    ['Monetize', 'bag', {
+      ad: { name: 'Run an ad', scope: 'channel:edit:commercial', live: true, run: async (a) => { const v = await form('Run an ad on ' + a.name, [select('s', 'Length', [['30', '30 seconds'], ['60', '1 minute'], ['90', '1.5 minutes'], ['120', '2 minutes'], ['150', '2.5 minutes'], ['180', '3 minutes']], String(MCH.settings.adLength))], 'Run ad'); if (v) { MCH.settings.adLength = Number(v.s); MCH.saveSettings(); await run(() => a.commercial(Number(v.s)), 'Ad starting'); } } },
+      ad30: { name: 'Run 30s ad break', scope: 'channel:edit:commercial', live: true, run: (a) => adBreak(a, 30) },
+      ad60: { name: 'Run 1m ad break', scope: 'channel:edit:commercial', live: true, run: (a) => adBreak(a, 60) },
+      ad90: { name: 'Run 1m 30s ad break', scope: 'channel:edit:commercial', live: true, run: (a) => adBreak(a, 90) },
+      ad120: { name: 'Run 2m ad break', scope: 'channel:edit:commercial', live: true, run: (a) => adBreak(a, 120) },
+      ad150: { name: 'Run 2m 30s ad break', scope: 'channel:edit:commercial', live: true, run: (a) => adBreak(a, 150) },
+      ad180: { name: 'Run 3m ad break', scope: 'channel:edit:commercial', live: true, run: (a) => adBreak(a, 180) },
+      snooze: { name: 'Snooze next ad', scope: 'channel:manage:ads', live: true, run: (a) => run(() => a.snoozeAd(), 'Next ad pushed back 5 minutes') },
+      sponsor: opens('Sponsorship tools'),
+      discount: opens('Start a discount'),
     }],
     ['Safety', 'shield', {
       shield: { name: 'Shield Mode', scope: 'moderator:manage:shield_mode', shield: true, on: () => shield, run: shieldMode },
@@ -279,47 +285,61 @@
     await t.run(a, chat || {});
     return t.name + ': done, or cancelled by you. The message at the bottom says which.';
   }
-  function tile(t) {
+  function tile(t, id, group) {
     const a = current, c = chat || {}, why = whyNot(t, a);
     const on = t.on && !why ? !!t.on(c) : null, note = why || (t.note ? t.note(c) : '');
-    const b = el('button', { type: 'button', class: 'tile' + (t.red ? ' red' : '') + (on ? ' isOn' : '') + (t.add ? ' add' : ''), disabled: !!why, title: why, on: { click: () => t.run(a, c) } },
-      el('span', {}, t.name), on == null ? '' : el('small', { class: 'sw' }, on ? 'On' : 'Off'), note ? el('small', {}, note) : '');
+    const b = el('button', { type: 'button', class: 'qaTile' + (on ? ' isOn' : '') + (t.add ? ' add' : ''), style: '--c:' + (t.red ? '#d6332d' : COLOR[group] || '#5b5e6b'), disabled: !!why, title: (DESC[id] || '') + (note ? '. ' + note : ''), on: { click: () => t.run(a, c) } },
+      el('span', { class: 'qaTop' }, MCH.icon(ICON[id] || 'line'), on == null ? '' : el('small', { class: 'sw' }, on ? 'On' : 'Off')), el('b', {}, t.name), note && note !== 'Opens Twitch' ? el('small', { class: 'qaNote' }, note) : '');
     if (on != null) b.setAttribute('aria-pressed', String(on));
     return b;
+  }
+  // Choosing which quick actions show: each with what it does, and Add or Remove.
+  function card(t, id, group) {
+    const shown = !settings.modHidden.includes(id);
+    return el('div', { class: 'qaCard' }, el('span', { class: 'qaTile still', style: '--c:' + (t.red ? '#d6332d' : COLOR[group] || '#5b5e6b') }, el('span', { class: 'qaTop' }, MCH.icon(ICON[id] || 'line')), el('b', {}, t.name)),
+      el('p', {}, DESC[id] || ''), t.off ? el('small', { class: 'dim' }, t.off) : '',
+      el('button', { type: 'button', class: shown ? '' : 'primary', on: { click: () => { settings.modHidden = shown ? settings.modHidden.concat(id) : settings.modHidden.filter((x) => x !== id); MCH.saveSettings(); draw(); } } }, shown ? 'Remove' : '+ Add'));
   }
 
   function draw() {
     if (page.hidden) return;
     const list = twitch();
     if (!list.includes(current)) { current = list[0] || null; chat = shield = null; if (current) refresh(); }
-    const at = page.scrollTop;
-    const kids = [el('div', { class: 'row head' }, el('h2', {}, 'Moderator'), el('span', { class: 'headBtns' },
-      el('button', { type: 'button', on: { click: () => openPanel('Moderator page') } }, 'Choose what shows'), el('button', { type: 'button', on: { click: close } }, 'Close')))];
+    const at = page.scrollTop, typing = document.activeElement && document.activeElement.classList.contains('qaFind');
+    const kids = [el('div', { class: 'row head' }, el('h2', {}, editing ? 'Add quick actions' : 'Quick actions'), el('span', { class: 'headBtns' },
+      el('button', { type: 'button', class: editing ? 'primary' : '', on: { click: () => { editing = !editing; draw(); } } }, editing ? 'Done' : 'Edit'), el('button', { type: 'button', on: { click: close } }, 'Close')))];
     if (!current) {
       kids.push(el('p', {}, 'Sign in to Twitch to use this page.'), el('button', { type: 'button', class: 'primary', on: { click: () => openPanel() } }, 'Open settings'));
       page.replaceChildren(...kids);
       return;
     }
     const a = current;
-    kids.push(el('div', { class: 'tabs', role: 'group', 'aria-label': 'Twitch account' }, ...list.map((x) => {
+    if (list.length > 1 || !editing) kids.push(el('div', { class: 'tabs', role: 'group', 'aria-label': 'Twitch account' }, ...list.map((x) => {
       const b = el('button', { type: 'button', class: x === a ? 'sel' : '', on: { click: () => { current = x; chat = shield = null; draw(); refresh(); } } }, el('span', { class: 'dot ' + x.status }), label(x), el('small', {}, x.viewers == null ? 'offline' : x.viewers.toLocaleString()));
       b.setAttribute('aria-pressed', String(x === a));
       return b;
     })));
-    if (!a.demo && a.scopes && MCH.twitch.SCOPES.split(' ').some((s) => !a.can(s))) kids.push(el('p', { class: 'warn' }, 'This sign-in is from an older version. In Settings, sign out and sign in again to use the greyed-out actions.'));
+    if (!a.demo && a.scopes && MCH.twitch.SCOPES.split(' ').some((sc) => !a.can(sc))) kids.push(el('p', { class: 'warn' }, 'This sign-in is from an older version. In Settings, sign out and sign in again to use the greyed-out actions.'));
     if (problem) kids.push(el('p', { class: 'warn' }, problem));
+    const chip = (k, t) => { const b = el('button', { type: 'button', class: 'qaChip' + (kind === k ? ' sel' : ''), on: { click: () => { kind = k; draw(); } } }, t); b.setAttribute('aria-pressed', String(kind === k)); return b; };
+    const box = el('input', { type: 'search', class: 'qaFind', placeholder: 'Search quick actions', value: find, 'aria-label': 'Search quick actions', spellcheck: false });
+    box.addEventListener('input', () => { find = box.value; draw(); });
+    kids.push(el('div', { class: 'qaBar' }, chip('', 'All'), ...GROUPS.map(([g]) => chip(g, g)), box));
+    const q = find.trim().toLowerCase();
     let any = false;
     for (const [title, symbol, tiles] of GROUPS) {
-      const show = Object.entries(tiles).filter(([id]) => !settings.modHidden.includes(id)).map(([, t]) => tile(t));
-      if (title === 'Shortcuts') show.unshift(...settings.modLinks.map((l) => el('div', { class: 'linkTile' }, el('button', { type: 'button', class: 'tile', title: l.url, on: { click: () => go(l.url) } }, el('span', {}, l.name), el('small', {}, 'Opens your browser')),
+      if (kind && kind !== title) continue;
+      const match = Object.entries(tiles).filter(([id, t]) => !q || (t.name + ' ' + (DESC[id] || '')).toLowerCase().includes(q));
+      const show = editing ? match.map(([id, t]) => card(t, id, title)) : match.filter(([id]) => !settings.modHidden.includes(id)).map(([id, t]) => tile(t, id, title));
+      if (!editing && title === 'Shortcuts') show.unshift(...settings.modLinks.filter((l) => !q || l.name.toLowerCase().includes(q)).map((l) => el('div', { class: 'linkTile' }, el('button', { type: 'button', class: 'qaTile', style: '--c:' + COLOR.Shortcuts, title: l.url, on: { click: () => go(l.url) } }, el('span', { class: 'qaTop' }, MCH.icon('link')), el('b', {}, l.name)),
         el('button', { type: 'button', class: 'x', 'aria-label': 'Remove ' + l.name, on: { click: () => dropLink(l) } }, '✕'))));
-      if (show.length) { any = true; kids.push(el('h3', {}, MCH.icon(symbol), title), el('div', { class: 'tiles' }, ...show)); }
+      if (show.length) { any = true; kids.push(el('h3', {}, MCH.icon(symbol), title), el('div', { class: editing ? 'qaCards' : 'qaGrid' }, ...show)); }
     }
-    if (!any) kids.push(el('p', { class: 'dim' }, 'Everything is hidden. Use Choose what shows to bring actions back.'));
+    if (!any) kids.push(el('p', { class: 'dim' }, q ? 'No quick action matches.' : 'Nothing added yet. Press Edit to add quick actions.'));
     const f = page.contains(document.activeElement) ? document.activeElement.textContent : null;
     page.replaceChildren(...kids);
     page.scrollTop = at;
-    if (f) { const b = [...page.querySelectorAll('button')].find((x) => x.textContent === f); if (b) b.focus(); }
+    if (typing) { const b = page.querySelector('.qaFind'); b.focus(); b.setSelectionRange(b.value.length, b.value.length); } else if (f) { const b = [...page.querySelectorAll('button')].find((x) => x.textContent === f); if (b) b.focus(); }
   }
 
   // Settings: one checkbox for each action.
@@ -327,8 +347,8 @@
     const ids = GROUPS.flatMap(([, , t]) => Object.keys(t));
     const set = (hidden) => { settings.modHidden = hidden; MCH.saveSettings(); draw(); };
     const b = (label, fn) => el('button', { type: 'button', on: { click: fn } }, label);
-    const kids = [el('p', { class: 'dim' }, 'Tick the actions you want on the Moderator page.'),
-      el('div', { class: 'row left' }, b('Show all', () => { set([]); renderPanel(); }), b('Hide all', () => { set(ids); renderPanel(); }), b('Open Moderator page', show))];
+    const kids = [el('p', { class: 'dim' }, 'Tick the quick actions you want. You can also press Edit on the Actions tab.'),
+      el('div', { class: 'row left' }, b('Show all', () => { set([]); renderPanel(); }), b('Hide all', () => { set(ids); renderPanel(); }), b('Open quick actions', show))];
     for (const [title, , tiles] of GROUPS) {
       kids.push(el('h4', {}, title));
       for (const [id, t] of Object.entries(tiles)) {
@@ -342,13 +362,15 @@
 
   function show() {
     document.getElementById('panel').hidden = true;
+    MCH.app.setTab('mod');
     page.hidden = false;
     draw();
     refresh();
     clearInterval(timer);
     timer = setInterval(refresh, 15000); // only while the page is open
   }
-  function close() { page.hidden = true; clearInterval(timer); load++; }
+  function close() { if (!page.hidden) MCH.app.setTab('chat'); page.hidden = true; clearInterval(timer); load++; }
+  if (!settings.modNewDone) { settings.modHidden = [...new Set(settings.modHidden.concat(['ad30', 'ad60', 'ad120', 'ad150', 'ad180', 'sponsor', 'discount', 'stopraids', 'queue']))]; settings.modNewDone = true; MCH.saveSettings(); }
   btn.addEventListener('click', () => (page.hidden ? show() : close()));
   // A connection can report status often; redraw only when something shown here changed.
   let sig = '';

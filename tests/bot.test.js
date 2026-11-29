@@ -8,8 +8,8 @@ const ctx = { MCH: {} };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/bot.js'), 'utf8'), ctx);
 const people = [
-  { id: 'tw1', platform: 'twitch', names: ['Main', 'PhatUser'] }, { id: 'tw2', platform: 'twitch', names: ['SecondUser'] },
-  { id: 'tk', platform: 'tiktok', names: ['phat.tok'] }, { id: 'kk', platform: 'kick', names: ['kicker_1'] },
+  { id: 'tw1', platform: 'twitch', names: ['Main', 'MainUser'] }, { id: 'tw2', platform: 'twitch', names: ['SecondUser'] },
+  { id: 'tk', platform: 'tiktok', names: ['main.tok'] }, { id: 'kk', platform: 'kick', names: ['kicker_1'] },
 ];
 const P = (t) => JSON.parse(JSON.stringify(ctx.MCH.botParse.parse(t, people)));
 const is = (text, want) => assert.deepEqual(P(text), want, text);
@@ -36,7 +36,7 @@ test('adding accounts', () => {
 test('showing and hiding chats', () => {
   is('hide tiktok chat', { do: 'chat', ids: ['tk'], value: false });
   is('show the kick chat', { do: 'chat', ids: ['kk'], value: true });
-  is('hide chat from PhatUser', { do: 'chat', ids: ['tw1'], value: false });
+  is('hide chat from MainUser', { do: 'chat', ids: ['tw1'], value: false });
   is('turn off all chats', { do: 'chat', ids: ['tw1', 'tw2', 'tk', 'kk'], value: false });
   is('mute twitch chat', { do: 'chat', ids: ['tw1', 'tw2'], value: false });
   is('unmute twitch chat', { do: 'chat', ids: ['tw1', 'tw2'], value: true });
@@ -64,6 +64,8 @@ test('look', () => {
   assert.equal(P('reset colors').do, 'resetColors');
   is('clean mode', { do: 'clean', value: true });
   is('turn off clean mode', { do: 'clean', value: false });
+  is('stats mode', { do: 'stats', value: true });
+  is('exit stats mode', { do: 'stats', value: false });
   assert.equal(P('undo').do, 'undo');
   is('turn off demo', { do: 'set', key: 'demo', value: false });
 });
@@ -106,6 +108,7 @@ test('search, pages and nonsense', () => {
   is('find messages from Bob', { do: 'search', text: 'from:Bob' });
   is('open the moderator page', { do: 'open', page: 'mod' });
   is('open settings', { do: 'open', page: 'settings' });
+  is('open my shop', { do: 'open', page: 'shop' });
   for (const t of ['asdf qwer', '🙂', '((((', '\\', 'x'.repeat(300)]) assert.equal(P(t).do, 'unknown', t);
   is('', { do: 'none' });
 });

@@ -8,12 +8,17 @@ $dist = "$root\dist"
 New-Item -ItemType Directory -Force $dist | Out-Null
 $info = Join-Path $env:TEMP "mch-version-$PID.cs"
 "[assembly: System.Reflection.AssemblyVersion(`"$version.0`")]`n[assembly: System.Reflection.AssemblyFileVersion(`"$version.0`")]" | Set-Content $info -Encoding UTF8
-$files = @(Get-Item "$root\dock.html", "$root\README.md") + @(Get-ChildItem "$root\css", "$root\js" -File)
+# The TikTok helper goes inside the installer.
+$tik = Join-Path $env:TEMP "mch-tiktok-$PID.exe"
+& $csc /nologo /target:winexe /platform:anycpu /optimize+ "/out:$tik" "/win32icon:$PSScriptRoot\logo.ico" "/resource:$PSScriptRoot\logo.png,logo.png" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "$PSScriptRoot\TikTokGoLive.cs" $info
+if ($LASTEXITCODE -ne 0) { throw "Compiler failed on TikTokGoLive ($LASTEXITCODE)" }
+$files = @(Get-Item "$root\dock.html", "$root\activity.html", "$root\README.md") + @(Get-ChildItem "$root\css", "$root\js" -File)
 $res = $files | ForEach-Object { '/resource:' + $_.FullName + ',app/' + $_.FullName.Substring($root.Length + 1).Replace('\', '/') }
+$res = @($res) + "/resource:$tik,app/TikTokGoLive.exe"
 $out = "$dist\MultiChatHub-Setup-$version.exe"
 & $csc /nologo /target:winexe /platform:anycpu /optimize+ "/out:$out" "/win32icon:$PSScriptRoot\logo.ico" "/resource:$PSScriptRoot\logo.png,logo.png" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll $res "$PSScriptRoot\Installer.cs" $info
 $code = $LASTEXITCODE
-Remove-Item $info
+Remove-Item $info, $tik
 if ($code -ne 0) { throw "Compiler failed ($code)" }
 Get-Item $out | Select-Object Name, Length
 (Get-FileHash $out -Algorithm SHA256).Hash

@@ -5,7 +5,7 @@
   const { KINDS, Outputs, ObsClient, DemoObs, platformOf, startOrder, stopOrder } = MCH.obs;
   const bar = document.getElementById('live'), drawer = document.getElementById('outputs');
   const BADGE = { instagram: 'IG', facebook: 'FB', trovo: 'TR', x: 'X' };
-  let autoTried = false, autoUsed = null, usedAuto = false, listed = false, client = null, outs = null, open = false, run = 0, hasPassword = false, polling = false, again = false;
+  let triedSaved = false, autoTried = false, autoUsed = null, usedAuto = false, listed = false, client = null, outs = null, open = false, run = 0, hasPassword = false, polling = false, again = false;
   const busy = new Map(); // output id -> 'Starting…' or 'Stopping…'
 
   const label = (o) => settings.liveNames[o.id] || o.name;
@@ -75,10 +75,11 @@
     startMany(list);
   }
   async function endStream() {
-    const on = outs.list.filter((o) => o.kind === 'stream' && (o.active || busy.has(o.id))); // hidden ones too
+    const running = () => outs.list.filter((o) => o.kind === 'stream' && (o.active || busy.has(o.id))); // hidden ones too
+    const on = running();
     if (!on.length) return;
     if (settings.confirmLive && !await ask('End the stream on ' + on.map(label).join(', ') + '?', 'End stream')) return;
-    stopMany(on);
+    stopMany(outs ? running() : on); // another may have started while you were asked
   }
   async function startAll(kind) {
     const list = shown().filter((o) => !kind || o.kind === kind);
@@ -88,9 +89,9 @@
     if (await ask('Start ' + pick.map(label).join(', ') + '?', 'Start')) startMany(pick);
   }
   async function stopAll() {
-    const on = outs.list.filter((o) => o.active || busy.has(o.id));
+    const running = () => outs.list.filter((o) => o.active || busy.has(o.id)), on = running();
     if (!on.length) { toast('Nothing is running.'); return; }
-    if (await ask('Stop ' + on.map(label).join(', ') + '?', 'Stop all')) stopMany(on);
+    if (await ask('Stop ' + on.map(label).join(', ') + '?', 'Stop all')) stopMany(outs ? running() : on);
   }
   async function quick(fn, done) {
     try { await fn(); toast(done); } catch (e) { toast('Not done: ' + e.message); }
@@ -143,13 +144,13 @@
   let lastDraw = '';
   function draw(force) {
     // Skip identical redraws so a click is never lost to a rebuild.
-    const key = JSON.stringify([client && client.state, client && client.note, open, hasPassword, outs && outs.list.map((o) => [o.id, o.active, o.off, o.reconnecting, o.paused]), [...busy], settings.liveHidden, settings.liveNames, settings.liveTags, outs && outs.hasSuite]);
+    const key = JSON.stringify([client && client.state, client && client.note, open, hasPassword, outs && outs.list.map((o) => [o.id, o.active, o.off, o.reconnecting, o.paused]), [...busy], settings.liveHidden, settings.liveNames, settings.liveTags, settings.liveChips, outs && outs.hasSuite]);
     if (key !== lastDraw || force) {
       lastDraw = key;
       if (!client) {
-        bar.replaceChildren(button('Set up Go Live', 'goLive', () => openPanel('Go Live'), 'Connect to OBS'));
+        bar.replaceChildren(el('div', { class: 'liveMain' }, button('Set up Go Live', 'goLive', () => openPanel('Go Live'), 'Connect to OBS')));
       } else if (!ready()) {
-        bar.replaceChildren(MCH.icon(client.state === 'error' ? 'bad' : client.state === 'ok' ? 'ok' : 'wait'), el('span', { class: 'obsNote ' + (client.state === 'ok' ? 'dim' : 'warn') }, client.state === 'ok' ? 'Reading outputs…' : client.note), button('Settings', '', () => openPanel('Go Live')));
+        bar.replaceChildren(el('div', { class: 'liveMain note' }, MCH.icon(client.state === 'error' ? 'bad' : client.state === 'ok' ? 'ok' : 'wait'), el('span', { class: 'obsNote ' + (client.state === 'ok' ? 'dim' : 'warn') }, client.state === 'ok' ? 'Reading outputs…' : client.note), button('Reconnect', 'primary', () => reconnect()), button('Settings', '', () => openPanel('Go Live'))));
       } else {
         const on = outs.list.some((o) => o.kind === 'stream' && o.active), working = outs.list.some((o) => o.kind === 'stream' && busy.has(o.id));
         const main = button('', 'goLive' + (on ? ' on' : ''), on ? endStream : goLive, on ? 'End every running stream' : 'Choose where to go live');
@@ -161,7 +162,7 @@
         more.setAttribute('aria-label', 'All outputs');
         const extra = outs.list.filter((o) => o.kind !== 'stream' && o.active).map((o) => el('span', { class: 'tiny', title: label(o) + ' is running' }, icon(o)));
         const obsLight = el('button', { type: 'button', class: 'obsLight', title: client.note + '. Click to see every connection', 'aria-label': 'OBS connected', on: { click: () => MCH.conn.open() } }, MCH.icon('ok'), el('span', {}, 'OBS'));
-        bar.replaceChildren(main, ...extra, obsLight, more, el('div', { class: 'chips' }, ...shown().filter((o) => o.kind === 'stream').map(chip)));
+        bar.replaceChildren(el('div', { class: 'liveMain' }, main, ...extra, obsLight, more), el('div', { class: 'chips' }, ...shown().filter((o) => o.kind === 'stream' && (settings.liveChips || o.active || busy.has(o.id))).map(chip)));
       }
       drawDrawer();
       MCH.app.status();
@@ -194,6 +195,19 @@
     if (again) { again = false; poll(); }
   }
 
+  // One click: take the installer's saved connection again, forget any wait, and connect now.
+  let healing = false;
+  async function reconnect(quiet) {
+    if (healing) return;
+    healing = true;
+    try {
+      const fresh = await MCH.auto.use(true);
+      if (fresh) usedAuto = true;
+      await start();
+      const n = quiet ? 0 : MCH.accounts.reconnectDown();
+      if (!quiet) MCH.app.toast((fresh ? 'Reconnecting to OBS with the connection the installer saved' : MCH.auto.has ? 'Reconnecting to OBS' : 'Reconnecting to OBS. If it still fails, run the installer again with OBS closed.') + (n ? ', and ' + n + (n === 1 ? ' account' : ' accounts') : ''));
+    } finally { healing = false; }
+  }
   async function start() {
     const id = ++run;
     if (client) client.stop();
@@ -205,10 +219,14 @@
     const password = await MCH.secrets.get('obs');
     if (id !== run) return;
     hasPassword = password != null;
-    const onState = () => { if (id === run) { draw(); poll(); } };
+    let wasDown = false;
+    // When OBS comes back, for example after an update or a restart, the accounts that dropped with it come back too.
+    const onState = () => { if (id === run) { if (client && client.state === 'ok') { triedSaved = false; if (wasDown) { wasDown = false; MCH.accounts.reconnectDown(); } } else if (client && client.state === 'reconnecting' && client.reached) wasDown = true; draw(); poll(); } };
     const onEvent = () => { if (id === run) poll(); };
     if (settings.demo) client = new DemoObs(onState, onEvent);
     else if (hasPassword) client = new ObsClient(settings.obsPort, password, onState, onEvent);
+    else if (MCH.auto.has && await MCH.auto.use(true) && id === run) { usedAuto = true; return start(); }
+    if (client && client.constructor === ObsClient) client.onRefused = () => { if (id === run && !triedSaved) { triedSaved = true; reconnect(true); } };
     if (client) { outs = new Outputs(client); client.start(); }
     draw(true);
   }
@@ -223,6 +241,20 @@
 
   /* ---------- for the helper: each returns why it cannot, or '' ---------- */
 
+  // For Raid Random. mode: 'main' or 'all'
+  const raidList = (mode) => (ready() ? outs.list.filter((o) => o.kind === 'stream' && o.active && (mode === 'all' || o.id === 'main:stream')) : []);
+  const streamingNow = (mode) => raidList(mode).length > 0;
+  async function endFor(mode) {
+    if (!ready()) throw new Error('OBS is not connected.');
+    const list = raidList(mode);
+    await stopMany(list);
+    for (let i = 0; i < 40 && outs && list.some((o) => { const n = outs.find(o.id); return n && n.active; }); i++) await MCH.sleep(250);
+    const left = outs ? list.filter((o) => { const n = outs.find(o.id); return n && n.active; }) : list;
+    if (left.length) throw new Error(left.map(label).join(', ') + ' is still live.');
+  }
+  // For TikTok Go Live: an Aitum output by its own name.
+  const findOutput = (name) => (ready() ? outs.list.find((o) => o.kind === 'stream' && !o.main && o.name === name) || null : null);
+  async function startOutput(name) { const o = findOutput(name); return !!o && (o.active || await drive(o, true)); }
   const notReady = () => (ready() ? '' : 'OBS is not connected yet. Say Connect OBS first.');
   const askGoLive = () => { const no = notReady(); if (!no) goLive(); return no; };
   async function askEnd() {
@@ -281,7 +313,8 @@
 
   const onAir = () => !!outs && outs.list.some((o) => o.kind === 'stream' && o.active);
   const state = () => (client ? { state: client.state, note: client.note } : { state: 'off', note: 'Not set up' });
-  MCH.live = { start, settingsSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && client && client.state !== 'ok' && !settings.demo) reconnect(true); });
+  MCH.live = { reconnect, start, settingsSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord, streamingNow, endFor, findOutput, startOutput };
   setInterval(poll, 2000);
   start();
 })();
