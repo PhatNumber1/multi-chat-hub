@@ -674,9 +674,10 @@ body:not(.statsMode) #today { display: none !important; }
 /* Boxes */
 .bxAll { padding: 7px 9px 8px; border-radius: 9px; background: linear-gradient(180deg, var(--sel), var(--box)); border: 1px solid var(--sel2); }
 .bxTiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-.bxCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 6px; }
+.bxCards { --bxMin: 270px; display: flex; flex-wrap: wrap; gap: 6px; }
+.bxCards > * { flex: 1 1 calc((100% - (var(--cols, 1) - 1) * 6px) / var(--cols, 1)); min-width: 0; }
 .bxCard { display: block !important; padding: 7px 9px 8px; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 9px; background: var(--box); min-height: 0 !important; }
-@media (max-width: 559px) { .bxTiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bxCards { grid-template-columns: 1fr; } }
+@media (max-width: 559px) { .bxTiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bxCards { --bxMin: 100000px; } }
 /* Scoreboard */
 .sbHero { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: linear-gradient(120deg, #3a2c6b, #26283a 60%); border: 1px solid var(--sel2); }
 .sbBig { flex: none; text-align: center; padding-right: 12px; border-right: 1px solid #ffffff22; }
@@ -748,7 +749,7 @@ body:not(.statsMode) #today { display: none !important; }
 :is(.tinySize, .mini) .bxTile small { display: none; }
 :is(.tinySize, .mini) .bxHead { display: none; }
 .mini #overall { display: none; }
-.mini :is(.bxCards) { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.mini :is(.bxCards) { --bxMin: 120px; }
 .mini .acctName { display: none; }
 .layPick { display: flex; align-items: flex-start; gap: 10px; width: 100%; margin: 5px 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); text-align: left; }
 .layPick.sel { border-color: var(--lilac); background: var(--sel); }
@@ -1047,7 +1048,10 @@ body.th-light .ico { color: inherit; }
 body.th-light ::-webkit-scrollbar-thumb { background: #00000033; }
 
 /* The palette button's menu */
-.thPop { position: fixed; z-index: 60; width: 236px; padding: 8px; border-radius: 10px; background: var(--field); border: 1px solid var(--line2); box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+.thPop { position: fixed; z-index: 60; width: 236px; padding: 8px; border-radius: 10px; background: var(--field); border: 1px solid var(--line2); display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+.thList { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.thList h5 { margin: 8px 4px 3px; color: var(--dim); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.thList h5:first-child { margin-top: 0; }
 .thPop h4 { margin: 2px 4px 6px; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
 .thOpt { display: flex; width: 100%; align-items: center; gap: 9px; padding: 5px 6px; border: 0; border-radius: 7px; background: none; color: var(--text); text-align: left; }
 .thOpt:hover, .thOpt:focus-visible { background: var(--hover); }
@@ -1096,6 +1100,27 @@ body.th-light :is(#status.live, .tkTag, .bxTag) { background: #fde2e2; color: #b
 body.fx-motion { background: var(--bg); }
 body.fx-motion #top, body.fx-motion #send, body.fx-motion #tabs { background: transparent; }
 @media (prefers-reduced-motion: reduce) { #fxLayer { display: none; } }
+/* The theme's light shows through Activity too (Activity look > Theme light shows through Activity). */
+body.fx-motion.actLight #activity { background: transparent; }
+body.fx-motion.actLight.tab-activity #chatCol { visibility: hidden; }
+body.fx-motion.actLight :is(.actRow.card, .actRow.compact, .actGroup, .actSup) { background: color-mix(in srgb, var(--box2, var(--box)) 72%, transparent); backdrop-filter: blur(6px); }
+body.fx-motion.actLight .actToday { background: linear-gradient(180deg, color-mix(in srgb, var(--sel) 70%, transparent), color-mix(in srgb, var(--box) 60%, transparent)); backdrop-filter: blur(6px); }
+
+/* Activity: platform tabs and filter chips */
+.actPlats { display: flex; gap: 3px; padding: 3px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 11px; background: color-mix(in srgb, var(--box) 80%, transparent); backdrop-filter: blur(6px); }
+.actPlat { --c: var(--purple); flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text2); font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background .18s, color .18s, box-shadow .18s; }
+.actPlat .ico, .actPlat svg { width: 14px; height: 14px; flex: none; }
+.actPlat i { font-style: normal; font-weight: 500; font-size: 11px; padding: 0 5px; border-radius: 7px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--dim); }
+.actPlat:hover { background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--hi); }
+.actPlat.sel { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 34%, transparent), color-mix(in srgb, var(--c) 16%, transparent)); color: var(--hi); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent), 0 0 14px -2px color-mix(in srgb, var(--c) 55%, transparent); }
+.actPlat.sel i { background: color-mix(in srgb, var(--c) 45%, transparent); color: var(--hi); }
+.actBar .actFilter { padding: 3px 10px; border-radius: 14px; background: color-mix(in srgb, var(--box) 78%, transparent); backdrop-filter: blur(6px); transition: background .18s, border-color .18s, box-shadow .18s, transform .12s; }
+.actBar .actFilter:hover { border-color: color-mix(in srgb, var(--lilac) 55%, var(--line)); color: var(--hi); transform: translateY(-1px); }
+.actBar .actFilter i { padding: 0 5px; border-radius: 7px; background: color-mix(in srgb, var(--text2) 12%, transparent); font-size: 11px; }
+.actBar .actFilter.sel { border-color: var(--lilac); background: linear-gradient(180deg, color-mix(in srgb, var(--purple) 38%, transparent), color-mix(in srgb, var(--purple) 18%, transparent)); color: var(--hi); box-shadow: 0 0 12px -3px color-mix(in srgb, var(--purple) 70%, transparent); }
+.actBar .actFilter.sel i { background: color-mix(in srgb, var(--purple) 50%, transparent); color: var(--hi); }
+body.tight .actPlat { padding: 3px 5px; font-size: 12px; }
+
 
 /* profile pictures in chat */
 .line .av { display: inline-block; width: 18px; height: 18px; margin-right: 5px; border-radius: 50%; vertical-align: -4px; object-fit: cover; background: var(--plain); }
@@ -1200,4 +1225,11 @@ a.rhName:hover { text-decoration: underline; }
 .f-white { background: #ffffffaa; }
 .f-space { background: radial-gradient(circle at 50% 42%, #312e8188, #020617ee 70%); }
 @media (max-width: 380px) { .gfGift { font-size: 64px; } .gfGift img { width: 84px; height: 84px; } .gfWho { font-size: 24px; } .gfWhat { font-size: 16px; } }
-.ttwRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
+.gfAcct { margin: 4px 0; padding: 6px 0 2px; border-top: 1px solid rgba(255,255,255,.07); }
+.gfAcctName { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gfAcctPicks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gfAcctPicks label { margin: 4px 0 0; min-width: 0; }
+.gfAcctPicks select { width: 100%; min-width: 0; }
+.gfAmounts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gfAmounts label { margin: 4px 0 0; min-width: 0; }
+.gfAmounts input { width: 100%; }

@@ -90,7 +90,7 @@
   const SENDS = { twitch: ['follows', 'subs', 'gifts', 'raids', 'points', 'other'], tiktok: ['follows', 'subs', 'gifts', 'shares', 'likes', 'joins'], kick: ['follows', 'subs', 'gifts', 'raids', 'points'], youtube: ['follows', 'subs', 'gifts'] };
   const store = () => (settings.demo ? 'mch.activityDemo' : 'mch.activity'); // demo alerts never mix with real ones
   const days = () => Math.min(30, Math.max(1, settings.actDays || 7));
-  let list = [], kindOnly = '', acctOnly = '', find = '', unseen = 0, drawn = '', saveTimer = null, paused = false, held = 0, openGroups = new Set(), seenAt = new Map();
+  let list = [], acctOnly = '', find = '', unseen = 0, drawn = '', saveTimer = null, paused = false, held = 0, openGroups = new Set(), seenAt = new Map();
 
   function read() {
     try {
@@ -99,7 +99,18 @@
     } catch { return []; }
   }
   function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(store(), JSON.stringify(list)); } catch { /* storage unavailable */ } }, 250); }
-  function reset() { list = settings.demo ? [] : read(); unseen = 0; kindOnly = acctOnly = find = ''; draw(true); }
+  function reset() { list = settings.demo ? [] : read(); unseen = 0; acctOnly = find = ''; pick.plats.clear(); pick.kinds.clear(); pick.save(); draw(true); }
+  // Which platforms and kinds show. Empty means all. Several can be picked at once, such as gifts from TikTok and Twitch.
+  const pick = (() => {
+    let v = {};
+    try { v = JSON.parse(localStorage.getItem('mch.actView') || '{}') || {}; } catch { v = {}; }
+    const ok = (x, re) => (Array.isArray(x) ? x : []).filter((y) => typeof y === 'string' && re.test(y)).slice(0, 12);
+    const plats = new Set(ok(v.plats, /^(twitch|tiktok|kick|youtube)$/)), kinds = new Set(ok(v.kinds, /^[a-z]{1,12}$/));
+    const save = () => { try { localStorage.setItem('mch.actView', JSON.stringify({ plats: [...plats], kinds: [...kinds] })); } catch { /* full */ } };
+    // Several at once, or one at a time (Activity look > Filters).
+    const flip = (set, k) => { if (!k) set.clear(); else if (set.has(k)) set.delete(k); else { if (settings.actMulti === 'one') set.clear(); set.add(k); } save(); };
+    return { plats, kinds, save, flip };
+  })();
   // Pulled out or beside chat, alerts already have a place of their own.
   const out = () => { try { return Date.now() - Number(localStorage.getItem('mch.activityOut') || 0) < 90000; } catch { return false; } };
   const apart = () => document.body.classList.contains('split') || out();
@@ -249,6 +260,7 @@
     return null;
   }
   const COLOR = { twitch: '#a970ff', tiktok: '#2bb8c4', kick: '#53d72f', youtube: '#ff5c5c' };
+  const PNAME = { twitch: 'Twitch', tiktok: 'TikTok', kick: 'Kick', youtube: 'YouTube' };
   function card(e) {
     const p = person(e), name = p ? el('button', { type: 'button', class: 'name', on: { click: () => MCH.card.open(p) } }, e.who) : el('b', {}, e.who);
     const bd = badge(e), big = isBig(e), fresh = settings.actNew && isFresh(e), compact = settings.actLook === 'compact';
@@ -298,10 +310,14 @@
     unseen = 0;
     if (countEl) countEl.textContent = '';
     const q = find.trim().toLowerCase();
-    const base = list.filter((e) => !hiddenKind(e) && (!acctOnly || e.acct === acctOnly) && (!q || (e.who + ' ' + e.text + ' ' + e.note).toLowerCase().includes(q)) && (settings.actLook !== 'big' || isBig(e)));
-    const shown = base.filter((e) => !kindOnly || e.kind === kindOnly);
+    const base0 = list.filter((e) => !hiddenKind(e) && (!acctOnly || e.acct === acctOnly) && (!q || (e.who + ' ' + e.text + ' ' + e.note).toLowerCase().includes(q)) && (settings.actLook !== 'big' || isBig(e)));
+    if (!settings.actPlatTabs && pick.plats.size) { pick.plats.clear(); pick.save(); }
+    document.body.classList.toggle('actLight', !!settings.actLight);
+    const platOk = (e) => !pick.plats.size || pick.plats.has(e.platform), kindOk = (e) => !pick.kinds.size || pick.kinds.has(e.kind);
+    const base = base0.filter(platOk); // the kind chips count what the platform tabs leave
+    const shown = base.filter(kindOk);
     const T = today(), tops = settings.actTop ? supporters(T.t) : [];
-    const key = JSON.stringify([kindOnly, acctOnly, q, paused, held, shown.length, shown.slice(0, 40).map((e) => [e.at, e.text, isFresh(e)]), settings, [...openGroups], Math.floor(Date.now() / 30000)]);
+    const key = JSON.stringify([[...pick.plats], [...pick.kinds], acctOnly, q, paused, held, shown.length, shown.slice(0, 40).map((e) => [e.at, e.text, isFresh(e)]), settings, [...openGroups], Math.floor(Date.now() / 30000)]);
     if (key === drawn && !force) return;
     drawn = key;
     const focus = view.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') || document.activeElement.textContent : null;
@@ -319,16 +335,22 @@
     }
     const counts = {};
     for (const e of base) counts[e.kind] = (counts[e.kind] || 0) + 1;
-    const chip = (k, t, n) => { const b = el('button', { type: 'button', class: 'actFilter' + (kindOnly === k ? ' sel' : ''), on: { click: () => { kindOnly = k; draw(true); } } }, k && KINDS[k] ? MCH.icon(KINDS[k][0]) : '', t, el('i', {}, String(n))); b.setAttribute('aria-pressed', String(kindOnly === k)); return b; };
-    kids.push(el('div', { class: 'actBar' }, chip('', 'All', base.length), ...Object.keys(CHIP).filter((k) => counts[k]).map((k) => chip(k, CHIP[k], counts[k])),
+    // Platform tabs: All, or any mix of platforms.
+    const pCount = {};
+    for (const e of base0) if (kindOk(e)) pCount[e.platform] = (pCount[e.platform] || 0) + 1;
+    const plats = ['twitch', 'tiktok', 'kick', 'youtube'].filter((p) => pCount[p] || pick.plats.has(p) || accounts.some((a) => a.platform === p));
+    const ptab = (p, t, n) => { const on = p ? pick.plats.has(p) : !pick.plats.size; const b = el('button', { type: 'button', class: 'actPlat' + (on ? ' sel' : ''), style: p ? '--c:' + (COLOR[p] || '#7b7d89') : '', title: p ? (on ? 'Hide ' : 'Add ') + t + (pick.plats.size && !on ? ' to what shows' : '') : 'Every platform', on: { click: () => { pick.flip(pick.plats, p); draw(true); } } }, p ? logo(p) : '', t, el('i', {}, String(n))); b.setAttribute('aria-pressed', String(on)); return b; };
+    if (settings.actPlatTabs && plats.length > 1) kids.push(el('div', { class: 'actPlats', role: 'group', 'aria-label': 'Platforms' }, ptab('', 'All', Object.values(pCount).reduce((x, y) => x + y, 0)), ...plats.map((p) => ptab(p, PNAME[p], pCount[p] || 0))));
+    const chip = (k, t, n) => { const on = k ? pick.kinds.has(k) : !pick.kinds.size; const b = el('button', { type: 'button', class: 'actFilter' + (on ? ' sel' : ''), on: { click: () => { pick.flip(pick.kinds, k); draw(true); } } }, k && KINDS[k] ? MCH.icon(KINDS[k][0]) : '', t, el('i', {}, String(n))); b.setAttribute('aria-pressed', String(on)); return b; };
+    kids.push(el('div', { class: 'actBar' }, chip('', 'All', base.length), ...Object.keys(CHIP).filter((k) => counts[k] || pick.kinds.has(k)).map((k) => chip(k, CHIP[k], counts[k] || 0)),
       el('span', { class: 'actTools' }, ...(settings.actTotals ? [] : pull), tool(settings.actSound ? 'vol' : 'volOff', settings.actSound ? 'Sound is on' : 'Sound is off', () => { settings.actSound = !settings.actSound; MCH.saveSettings(); if (settings.actSound) play(true); draw(true); }, settings.actSound),
         MCH.recap && !alone ? tool('line', 'Stream recaps', () => MCH.recap.open()) : '', MCH.raid && !alone ? tool('people', 'Raid history', () => MCH.raid.openHistory()) : '', tool('trash', 'Clear the feed', clearAll), tool(paused ? 'play' : 'pause', paused ? 'Show new alerts again' : 'Hold new alerts while you read', () => { paused = !paused; held = 0; draw(true); }, paused), tool('gear', 'Activity settings', () => openPanel('Activity look')))));
     const box = el('input', { type: 'search', class: 'actFind', placeholder: 'Find a name or message', value: find, 'aria-label': 'Find in activity', spellcheck: false });
     box.addEventListener('input', () => { find = box.value; draw(true); const f = view.querySelector('.actFind'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
     const ids = [...new Set(list.map((e) => e.acct))];
-    const pick = el('select', { class: 'actAcct', 'aria-label': 'Which account' }, el('option', { value: '' }, 'All accounts'), ...ids.map((i) => el('option', { value: i, selected: acctOnly === i }, nameOf(list.find((x) => x.acct === i)))));
-    pick.addEventListener('change', () => { acctOnly = pick.value; draw(true); });
-    kids.push(el('div', { class: 'actFindRow' }, box, ids.length > 1 ? pick : ''));
+    const acctPick = el('select', { class: 'actAcct', 'aria-label': 'Which account' }, el('option', { value: '' }, 'All accounts'), ...ids.map((i) => el('option', { value: i, selected: acctOnly === i }, nameOf(list.find((x) => x.acct === i)))));
+    acctPick.addEventListener('change', () => { acctOnly = acctPick.value; draw(true); });
+    kids.push(el('div', { class: 'actFindRow' }, box, ids.length > 1 ? acctPick : ''));
     if (paused && held) kids.push(el('button', { type: 'button', class: 'actPill', on: { click: () => { paused = false; held = 0; draw(true); const f = view.querySelector('.actFeed'); if (f) f.scrollTop = settings.actOrder === 'bottom' ? f.scrollHeight : 0; } } }, (settings.actOrder === 'bottom' ? '↓ ' : '↑ ') + held + ' new'));
     if (alone && MCH.app.choosing()) kids.push(settingsSection());
     if (!shown.length) kids.push(el('p', { class: 'dim actNone' }, list.length ? 'Nothing matches.' : alone ? 'Nothing yet. Keep the Multi Chat Hub dock open: it collects your follows, subs, gifts and raids.' : 'Nothing yet. Follows, subs, gifts and raids show up here by themselves.'));
@@ -392,7 +414,10 @@
     const num = (label, k) => { const i = el('input', { type: 'number', min: 0, max: 1000000, value: settings.actBig[k], 'aria-label': label, class: 'numBox' }); i.addEventListener('change', () => { const v = Math.max(0, Math.round(Number(i.value) || 0)); settings.actBig[k] = v; i.value = v; save2(); }); return el('label', { class: 'numRow' }, el('span', {}, label), i); };
     const look = section('Activity look', pickLook('cards', 'Cards', 'Big rows with the amount on the right and quick buttons'), pickLook('compact', 'Compact list', 'One line each, fits the most'), pickLook('big', 'Big alerts only', 'Only gifts, subs and raids over your limits below'),
       check('Today’s totals at the top', 'actTotals'), check('Top supporters (3 people)', 'actTop'), check('Group follows that come in together', 'actGroup', 'Within 2 minutes, as one row'), check('Mark new ones with NEW', 'actNew'),
-      select('Newest', 'actOrder', { top: 'At the top', bottom: 'At the bottom' }), ...(alone ? [] : [check('Show these in chat too', 'eventsInChat', 'Not while Activity is beside chat or pulled out, so alerts stay in one place.'), check('Show Activity beside chat', 'split')]));
+      select('Newest', 'actOrder', { top: 'At the top', bottom: 'At the bottom' }),
+      check('Platform tabs at the top', 'actPlatTabs', 'All, Twitch, TikTok, Kick and YouTube, to split Activity up by platform.'),
+      select('Filters', 'actMulti', { many: 'Click several to combine them', one: 'One at a time' }),
+      check('Theme light shows through Activity', 'actLight', 'With a moving theme, its light and effects show behind Activity too.'), ...(alone ? [] : [check('Show these in chat too', 'eventsInChat', 'Not while Activity is beside chat or pulled out, so alerts stay in one place.'), check('Show Activity beside chat', 'split')]));
     const plats = Object.keys(SENDS);
     const grid = el('table', { class: 'actGrid' }, el('tr', {}, el('th', {}, 'Show'), ...plats.map((p) => el('th', { title: MCH.look.platforms[p] }, logo(p)))), ...Object.entries(KINDS).map(([k, [, name]]) => el('tr', {}, el('td', {}, name), ...plats.map((p) => {
       if (!SENDS[p].includes(k)) return el('td', { class: 'dim', title: MCH.look.platforms[p] + ' does not send this' }, '–');

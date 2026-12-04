@@ -7,10 +7,19 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.17.1:
+
+- **Gift alerts for each account:** give each account its own animation and sound, or turn either off for that account.
+- The TikTok LIVE window is gone. The dock's own gift animations and sounds cover TikTok too.
+- **Long sound for bigger gifts:** 1,000+ TikTok diamonds, 2+ gifted subs, 1,000+ bits or $20+ play a longer sound (Fanfare, Level up, Jackpot, Sparkle or Big bell). Smaller gifts play the short one. All amounts and sounds can be changed, also per account.
+- Test it and Test a big one buttons.
+- **Activity platform tabs:** All, Twitch, TikTok, Kick and YouTube at the top. Click several tabs or kinds to combine them, such as every gift from every platform. A fresh look, and moving themes now light up Activity too. All of it in Activity look.
+- **16 new themes:** Snowfall, Northern Lights, Deep Sea, Campfire, Cherry Blossom, City Lights and Code Rain (moving), plus Midnight Blue, Rose Gold, Candy, Black and White, Sunset, Royal, Toxic, Ice and Peach. The theme menu is now grouped and scrolls.
+- **No empty space beside the account boxes:** they split into even rows (4 boxes: 2 and 2), or as many as fit with the last row stretched. Set in Top layout.
+
 New in 0.17.0:
 
 - **Gift alerts:** a sound and a full-dock animation whenever anyone sends a gift, bits, gifted subs or a Super Chat. 10 animations plus Match the gift, 6 sounds, volume, and which gifts count.
-- **TikTok LIVE window:** opens your TikTok LIVE page so you see TikTok's real gift animations. By itself when you go live, only when you press Open now, or never, to save computer power.
 
 New in 0.16.0:
 

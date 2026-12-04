@@ -2,14 +2,14 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.17.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.17.1.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.17.0.exe` from the Releases page and follow the steps.
+2. Run `MultiChatHub-Setup-0.17.1.exe` from the Releases page and follow the steps.
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
@@ -93,14 +93,17 @@ Follows, subs, gifts, bits, raids, Channel Points and more from every account, i
 - Filters with counts, search, and cards with the amount, a quick **Thank** and **Shout out**.
 - Follows that come in together are one row. Big alerts glow and can play a sound only you hear.
 - Show it in its own tab, **beside chat**, or in its own OBS dock (**Docks > Multi Chat Hub Activity**). Then alerts stop repeating in chat.
+- **Platform tabs** at the top (All, Twitch, TikTok, Kick, YouTube) split it up. Click several tabs, or several kinds such as Gifts, to combine them: All + Gifts is every gift from every platform.
+- With a moving theme, its light shows behind Activity too.
 - Everything is chosen in **Settings > Activity and alerts**: look, what shows per platform, big-alert limits, the Thank message, sound and how long to keep alerts.
 
-### Gift alerts and the TikTok LIVE window
+### Gift alerts
 
 - When someone sends a gift, bits, gifted subs or a Super Chat, a short sound plays (bleep, bloop, coin, chime, bell or pop) and an animation covers the whole dock. Only you see and hear it.
-- Pick from 10 animations, or **Match the gift**, which picks one by the gift's name (a Jet flies across, a Whale splashes, a Lion gets the spotlight). Sending the same gift again counts up (×5) instead of starting over.
-- **TikTok LIVE window** opens your own TikTok LIVE page in a small window, so you see TikTok's real gift animations. It opens by itself when TikTok goes live and closes when the LIVE ends, or only when you press Open now, or never. It uses more computer power while open. Mute its sound once.
-- Both are in **Settings > Activity and alerts**.
+- Pick from 10 animations, or **Match the gift**, which picks one by itself from the gift's name (a Jet flies across, a Whale splashes, a Lion gets the spotlight). Nothing to set up per gift. Sending the same gift again counts up (×5) instead of starting over.
+- **Long sound for bigger gifts:** at or over your amounts (1,000 TikTok diamonds, 2 gifted subs, 1,000 bits, $20 to start) a longer sound plays: Fanfare, Level up, Jackpot, Sparkle or Big bell. Smaller gifts get the short sound.
+- **Each account** can have its own animation, short sound and long sound, or have any of them turned off.
+- All in **Settings > Activity and alerts > Gift alerts**.
 
 ![Activity](docs/activity.png)
 ![Beside chat](docs/beside-chat.png)
@@ -132,7 +135,7 @@ The Go Live button controls OBS itself: its stream, recording, replay buffer and
 
 ## Themes
 
-The **palette button** at the top changes the whole dock in one click, even mid-stream. **Settings > Colors and text > Themes** shows them all as cards.
+The **palette button** at the top changes the whole dock in one click, even mid-stream. **Settings > Colors and text > Themes** shows them all as cards. The palette menu groups them into Still, Light, Fancy and Moving.
 
 | Theme | Looks like |
 |---|---|
@@ -143,16 +146,32 @@ The **palette button** at the top changes the whole dock in one click, even mid-
 | Aurora Glass | A gradient sky, frosted see-through boxes, chat bubbles and glowing big alerts |
 | Retro Arcade | Neon borders, glowing numbers, scanlines, square corners and a mono font |
 | Daylight | A light theme for daytime |
+| Midnight Blue | Dark navy with indigo and sky blue |
+| Rose Gold | Warm dark with rose and gold |
+| Candy | Grape purple with pink and lime |
+| Black and White | Plain black, white and greys |
+| Sunset | A dusk gradient with frosted glass and glow |
+| Royal | Deep purple and gold, with glow |
+| Toxic | Black and acid green, neon borders |
+| Ice | A cool light theme |
+| Peach | A warm light theme |
 | Spotlight (moving) | A warm light that follows your mouse |
 | Galaxy (moving) | Twinkling stars, shooting stars and a sparkle trail behind your mouse |
 | Lava Lamp (moving) | Glowing blobs that float behind glass and lean toward your mouse |
 | Synthwave (moving) | A striped sun and a rolling neon grid; your mouse steers the horizon |
 | Fireflies (moving) | Fireflies that wander and gather around your mouse |
+| Snowfall (moving) | Snow that drifts down and blows away from your mouse |
+| Northern Lights (moving) | Green and purple ribbons of light that bend toward your mouse |
+| Deep Sea (moving) | Light rays and bubbles that rise and slip around your mouse |
+| Campfire (moving) | Sparks that rise from a warm glow, with heat around your mouse |
+| Cherry Blossom (moving) | Petals that fall and swirl away from your mouse |
+| City Lights (moving) | Big soft lights that float and shift with your mouse |
+| Code Rain (moving) | Falling green code that speeds up near your mouse |
 | My theme | Your own, made in the Theme studio |
 
 - **Theme studio:** every color, a solid or gradient background, corners, spacing, font, name style, box see-through, and effects (frosted glass, glow, chat bubbles, neon borders, scanlines, shaded lines). Start from any theme. The dock changes as you go.
 - **Share codes:** copy a theme as one line starting `MCH-THEME:` and paste one in. It holds only colors and choices.
-- **Moving themes** sit behind the chat and react to gifts, subs and raids. They draw about 30 times a second, stop while the dock is hidden, and can be turned off in **Themes** (the theme stays, without the motion). The Theme studio can add any of the five to My theme.
+- **Moving themes** sit behind the chat and react to gifts, subs and raids. They draw about 30 times a second, stop while the dock is hidden, and can be turned off in **Themes** (the theme stays, without the motion). The Theme studio can add any of the twelve to My theme.
 - **While live:** pick a theme to switch to when any account goes live, and back when none is.
 
 ## Settings

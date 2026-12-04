@@ -25,7 +25,7 @@
   }
 
   const defaults = {
-    lookVersion: 2, twitchClientId: '', historyDays: 30, historyRestore: true, recapAuto: true, theme: 'classic', themeLive: '', themeMotion: true, studio: { bg: '#1f2126', box: '#2b2d35', field: '#16171b', line: '#454854', text: '#f1f1f4', dim: '#a5a6b1', accent: '#7b4fe0', accent2: '#ffd479', live: '#ff7a7a', mod: '#2ecc71', num: '#ffffff', onAccent: '#ffffff', names: { twitch: '#bf94ff', tiktok: '#4dd0e1', youtube: '#ff8a80', kick: '#7ee06a' }, bgMode: 'solid', g1: '#4c1d95', g2: '#0e7490', g3: '#831843', see: 0, radius: 8, density: 'cozy', font: '', nameStyle: 'bold', nameMode: 'platform', fx: { glass: false, glow: false, bubbles: false, scan: false, stripes: false, neon: false }, motion: '' }, confirmBans: true, demo: false, clean: false, statsMode: false, askLinks: true, eventsInChat: true, actLook: 'cards', actTotals: true, actTop: true, actGroup: true, actNew: true, actOrder: 'top', actOff: ['tiktok.likes', 'tiktok.joins'], actBig: { bits: 500, diamonds: 100, gifted: 5, raid: 10, money: 5, subs: true }, actThank: true, actThankText: 'Thanks {name} for the {thing}! 💜', actShout: true, actAsk: false, actSound: false, actVolume: 60, actSoundFor: 'big', actTone: 'chime', actDays: 7, modNewDone: false, adLength: 90, pinTime: 'stream', pinAsk: true, pinKeep: {}, pointsName: 'Channel Points', chatDir: 'bottom', sendSide: true, boxLayout: 'boxes', boxPick: '', boxHide: [], boxOpen: [], tabs: { order: ['chat', 'activity', 'stream', 'commands', 'mod'], hide: [], names: {}, style: 'both', where: 'top', start: 'chat' }, tiktokSlim: false, filterWords: '', filterPeek: false, split: false, splitSize: 36, commandsOn: true, seOn: false, seChannel: '', liveChips: false, helpLook: false, obsAuto: '', goLiveUsed: '', raidEnd: 'main', giftFx: 'others', giftStyle: 'match', giftWhich: 'all', giftKinds: 'all', giftLen: 'short', giftSound: true, giftSoundFor: 'all', giftTone: 'bleep', giftVolume: 60, ttWindow: 'auto', ttWinSkip: [], endButtons: true, endMap: {}, raidPrefs: { viewers: 'near', vMin: 0, vMax: 0, fMin: 0, fMax: 0, category: 'first', language: 'first', minLive: 0, mature: false, repeatDays: 0, pick: 'random', before: 0, wait: 'button', endAfter: 5 }, raidFirst: [], raidNever: [], todayFrom: '', shopUrl: '', obsPort: 4455, confirmLive: true,
+    lookVersion: 2, twitchClientId: '', historyDays: 30, historyRestore: true, recapAuto: true, theme: 'classic', themeLive: '', themeMotion: true, studio: { bg: '#1f2126', box: '#2b2d35', field: '#16171b', line: '#454854', text: '#f1f1f4', dim: '#a5a6b1', accent: '#7b4fe0', accent2: '#ffd479', live: '#ff7a7a', mod: '#2ecc71', num: '#ffffff', onAccent: '#ffffff', names: { twitch: '#bf94ff', tiktok: '#4dd0e1', youtube: '#ff8a80', kick: '#7ee06a' }, bgMode: 'solid', g1: '#4c1d95', g2: '#0e7490', g3: '#831843', see: 0, radius: 8, density: 'cozy', font: '', nameStyle: 'bold', nameMode: 'platform', fx: { glass: false, glow: false, bubbles: false, scan: false, stripes: false, neon: false }, motion: '' }, confirmBans: true, demo: false, clean: false, statsMode: false, askLinks: true, eventsInChat: true, actLook: 'cards', actTotals: true, boxFit: 'even', actPlatTabs: true, actLight: true, actMulti: 'many', actTop: true, actGroup: true, actNew: true, actOrder: 'top', actOff: ['tiktok.likes', 'tiktok.joins'], actBig: { bits: 500, diamonds: 100, gifted: 5, raid: 10, money: 5, subs: true }, actThank: true, actThankText: 'Thanks {name} for the {thing}! 💜', actShout: true, actAsk: false, actSound: false, actVolume: 60, actSoundFor: 'big', actTone: 'chime', actDays: 7, modNewDone: false, adLength: 90, pinTime: 'stream', pinAsk: true, pinKeep: {}, pointsName: 'Channel Points', chatDir: 'bottom', sendSide: true, boxLayout: 'boxes', boxPick: '', boxHide: [], boxOpen: [], tabs: { order: ['chat', 'activity', 'stream', 'commands', 'mod'], hide: [], names: {}, style: 'both', where: 'top', start: 'chat' }, tiktokSlim: false, filterWords: '', filterPeek: false, split: false, splitSize: 36, commandsOn: true, seOn: false, seChannel: '', liveChips: false, helpLook: false, obsAuto: '', goLiveUsed: '', raidEnd: 'main', giftFx: 'all', giftStyle: 'match', giftWhich: 'all', giftKinds: 'all', giftLen: 'short', giftSound: true, giftSoundFor: 'all', giftTone: 'bleep', giftLongTone: 'fanfare', giftLong: { diamonds: 1000, gifted: 2, bits: 1000, money: 20 }, giftVolume: 60, giftPer: {}, endButtons: true, endMap: {}, raidPrefs: { viewers: 'near', vMin: 0, vMax: 0, fMin: 0, fMax: 0, category: 'first', language: 'first', minLive: 0, mature: false, repeatDays: 0, pick: 'random', before: 0, wait: 'button', endAfter: 5 }, raidFirst: [], raidNever: [], todayFrom: '', shopUrl: '', obsPort: 4455, confirmLive: true,
     show: { viewers: true, total: true, live: true, today: true, send: true, raid: true, mod: true, labels: true, timestamps: true, logos: true, badges: true, pins: true, emotes: true, replies: true, modHighlight: true, avatars: true }, avatarSize: 'small',
     cleanHide: { accounts: true, total: true, search: true, live: true, today: true, send: true, raid: true, mod: true, gear: true, timestamps: false, logos: false, badges: false, pins: true, activity: true, replies: false },
     // Stats mode: the numbers and chat. Anything here can be brought back.
@@ -71,7 +71,7 @@
   const raw0 = (v) => (v && typeof v === 'object' ? v : {});
   // Saved settings can be old, partial or damaged; this always returns a complete set.
   function sanitize(saved) {
-    const { pinKeep, actOff, boxHide, boxOpen, tabs, themes, livePick, liveHidden, liveNames, liveTags, modLinks, modHidden, accounts, todayShow, cardHidden, raidFirst, raidNever, ttWinSkip, sendTo, tiktokHide, statsShow, activityHide, commands, commandsOff, infoPresets, ...plain } = defaults;
+    const { pinKeep, actOff, boxHide, boxOpen, tabs, themes, livePick, liveHidden, liveNames, liveTags, modLinks, modHidden, accounts, todayShow, cardHidden, raidFirst, raidNever, giftPer, giftLong, sendTo, tiktokHide, statsShow, activityHide, commands, commandsOff, infoPresets, ...plain } = defaults;
     const s = pick(plain, saved);
     // Once, move colors nobody changed to the new defaults. Chosen colors stay.
     if (obj(saved).lookVersion !== 2) for (const [k, v] of Object.entries(OLD)) if (s.colors[k] === v) s.colors[k] = defaults.colors[k];
@@ -81,11 +81,20 @@
     if (!['small', 'big'].includes(s.avatarSize)) s.avatarSize = 'small';
     { // gift alerts: each choice from its own list
       const one = (k, list) => { if (!list.includes(s[k])) s[k] = defaults[k]; };
-      one('giftFx', ['others', 'all', 'off']); one('giftStyle', ['match', 'burst', 'spot', 'rain', 'fireworks', 'fly', 'splash', 'hearts', 'balloons', 'shock', 'warp']);
+      one('giftFx', ['all', 'off']); one('actMulti', ['many', 'one']); one('boxFit', ['even', 'fill']); one('giftStyle', ['match', 'burst', 'spot', 'rain', 'fireworks', 'fly', 'splash', 'hearts', 'balloons', 'shock', 'warp']);
       one('giftWhich', ['all', 'big']); one('giftKinds', ['all', 'tiktok']); one('giftLen', ['short', 'long']); one('giftSoundFor', ['all', 'big']);
-      one('giftTone', ['bleep', 'bloop', 'coin', 'chime', 'bell', 'pop']); one('ttWindow', ['auto', 'manual', 'off']);
+      one('giftTone', ['bleep', 'bloop', 'coin', 'chime', 'bell', 'pop']); one('giftLongTone', ['fanfare', 'levelup', 'jackpot', 'sparkle', 'bigbell', 'twice']);
       s.giftVolume = Math.min(100, Math.max(0, Math.round(s.giftVolume) || 0));
-      s.ttWinSkip = (Array.isArray(obj(saved).ttWinSkip) ? saved.ttWinSkip : []).filter((x) => typeof x === 'string' && x.length < 100).slice(0, 20);
+      // Gift alerts per account: { accountId: { fx: '' | 'off' | style, tone: '' | 'off' | sound } }. '' means the same as the main setting.
+      s.giftLong = {};
+      for (const k of Object.keys(giftLong)) { const v = Number(obj(obj(saved).giftLong)[k]); s.giftLong[k] = Number.isFinite(v) ? Math.max(0, Math.min(1000000, Math.round(v))) : giftLong[k]; }
+      s.giftPer = {};
+      for (const [id, v] of Object.entries(obj(obj(saved).giftPer)).slice(0, 50)) {
+        if (id.length > 100) continue;
+        const w = obj(v), word = (x) => (typeof x === 'string' && /^[a-z]{0,12}$/.test(x) ? x : '');
+        const fx = word(w.fx), tone = word(w.tone), long = word(w.long);
+        if (fx || tone || long) s.giftPer[id] = { fx, tone, long };
+      }
     }
     { const m = obj(obj(saved).endMap); s.endMap = {}; for (const [k, v] of Object.entries(m).slice(0, 40)) if (typeof v === 'string' && k.length < 100 && v.length < 200) s.endMap[k] = v; }
     { // Raid Random: every choice from its own list, numbers whole and not negative
@@ -101,7 +110,7 @@
     if (!['bottom', 'top'].includes(s.chatDir)) s.chatDir = 'bottom';
     s.pointsName = s.pointsName.trim().slice(0, 30) || 'Channel Points';
     if (![0, 1, 7, 30, 90, 365].includes(s.historyDays)) s.historyDays = 30;
-    { const T = ['classic', 'neon', 'ember', 'forest', 'aurora', 'arcade', 'daylight', 'spotlight', 'galaxy', 'lava', 'synth', 'fireflies', 'mine']; if (!T.includes(s.theme)) s.theme = 'classic'; if (!T.includes(s.themeLive)) s.themeLive = ''; }
+    { const T = ['classic', 'neon', 'ember', 'forest', 'aurora', 'arcade', 'daylight', 'spotlight', 'galaxy', 'lava', 'synth', 'fireflies', 'midnight', 'rosegold', 'candy', 'mono', 'sunset', 'royal', 'toxic', 'ice', 'peach', 'snow', 'borealis', 'ocean', 'embers', 'sakura', 'bokeh', 'coderain', 'mine']; if (!T.includes(s.theme)) s.theme = 'classic'; if (!T.includes(s.themeLive)) s.themeLive = ''; }
     s.adLength = Math.min(180, Math.max(30, Math.round(s.adLength / 30) * 30 || 90));
     if (!['stream', 'keep', '30', '60', '120', '300', '600', '900', '1200', '1800'].includes(s.pinTime)) s.pinTime = 'stream';
     { const k = obj(obj(saved).pinKeep); s.pinKeep = {}; for (const [id, m] of Object.entries(k).slice(0, 20)) if (typeof m === 'string' && m.length < 100) s.pinKeep[id] = m; }

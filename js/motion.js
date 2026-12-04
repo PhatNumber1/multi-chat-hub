@@ -2,11 +2,12 @@
   'use strict';
   // Moving theme backgrounds: one canvas behind everything, about 30 frames a second,
   // nothing drawn while the dock is hidden, and off entirely when moving effects are switched off.
-  const KINDS = ['spotlight', 'galaxy', 'lava', 'synth', 'fireflies'];
+  const KINDS = ['spotlight', 'galaxy', 'lava', 'synth', 'fireflies', 'snow', 'borealis', 'ocean', 'embers', 'sakura', 'bokeh', 'coderain'];
   let kind = '', spec = null, cv = null, g = null, W = 0, H = 0, raf = 0, last = 0, t0 = performance.now();
   let mx = null, my = null, lastMove = 0, sparks = [], flash = 0, pulse = -1, shoot = null, nextShoot = 2000;
   const rnd = (a, b) => a + Math.random() * (b - a);
-  let stars = [], blobs = [], flies = [];
+  let stars = [], blobs = [], flies = [], bits = [], lanes = [];
+  const GLYPHS = '0123456789ABCDEF<>/{}[]=+*#$%&';
 
   function layer() {
     if (cv) return;
@@ -17,7 +18,7 @@
     g = cv.getContext('2d');
     size();
   }
-  function size() { if (!cv) return; W = cv.width = innerWidth; H = cv.height = innerHeight; }
+  function size() { if (!cv) return; W = cv.width = innerWidth; H = cv.height = innerHeight; if (spec && kind) seed(); }
   addEventListener('resize', size);
   addEventListener('pointermove', (e) => {
     mx = e.clientX; my = e.clientY; lastMove = performance.now();
@@ -32,6 +33,12 @@
     blobs = Array.from({ length: 6 }, (_, i) => ({ ax: rnd(0.15, 0.85), ay: rnd(0.15, 0.85), fx: rnd(0.05, 0.12), fy: rnd(0.04, 0.1), ph: rnd(0, 6.3), r: Math.min(W, H) * rnd(0.32, 0.5), base: 0, c: cols[i], ox: 0, oy: 0 }));
     blobs.forEach((b) => { b.base = b.r; });
     flies = Array.from({ length: 36 }, () => ({ x: rnd(0, W), y: rnd(0, H), vx: rnd(-0.3, 0.3), vy: rnd(-0.3, 0.3), ph: rnd(0, 6.3) }));
+    // One list of moving bits, shaped for each kind.
+    const n = { snow: 110, ocean: 46, embers: 70, sakura: 38, bokeh: 22 }[kind] || 0;
+    const C = [spec.accent, spec.accent2, spec.g1 || spec.accent, spec.g2 || spec.accent2, spec.g3 || spec.accent];
+    bits = Array.from({ length: n }, (_, i) => ({ x: rnd(0, W), y: rnd(0, H), r: kind === 'bokeh' ? rnd(18, 60) : kind === 'snow' ? rnd(0.8, 3.2) : rnd(2, 6), vx: 0, vy: kind === 'snow' ? rnd(0.3, 1.1) : kind === 'sakura' ? rnd(0.5, 1.2) : rnd(0.3, 1),
+      ph: rnd(0, 6.3), spin: rnd(-0.04, 0.04), a: rnd(0, 6.3), c: C[i % C.length], z: rnd(0.3, 1), life: rnd(0, 1) }));
+    lanes = Array.from({ length: Math.ceil(W / 14) }, () => ({ y: rnd(0, H * 1.2), v: rnd(2, 5), len: Math.floor(rnd(8, 22)) }));
   }
   function glow(x, y, r, c, a) {
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
@@ -108,6 +115,94 @@
         const a = Math.max(0, Math.sin(t * 1.6 + f.ph)) * 0.8 + 0.15 + flash;
         glow(f.x, f.y, 14, A, a * 0.55); g.globalAlpha = Math.min(1, a); g.fillStyle = '#f7fee7'; g.fillRect(f.x - 1, f.y - 1, 2, 2); g.globalAlpha = 1;
       }
+    } else if (kind === 'snow') {
+      glow(W * 0.5, -40, Math.max(W, H) * 0.6, spec.g1, 0.35);
+      g.fillStyle = '#ffffff';
+      for (const b of bits) {
+        b.y += b.vy * (1 + flash); b.x += Math.sin(t * 0.8 + b.ph) * 0.35 * b.r + b.vx; b.vx *= 0.94;
+        if (mx != null) { const dx = b.x - mx, dy = b.y - my, d = Math.hypot(dx, dy); if (d < 90 && d > 0) { b.vx += dx / d * 0.6; b.y += dy / d * 0.4; } }
+        if (b.y > H + 5) { b.y = -5; b.x = rnd(0, W); } if (b.x < -5) b.x = W + 5; if (b.x > W + 5) b.x = -5;
+        g.globalAlpha = 0.35 + b.r * 0.18; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 6.29); g.fill();
+      }
+      g.globalAlpha = 1;
+    } else if (kind === 'borealis') {
+      g.fillStyle = '#ffffff';
+      for (const s of stars) { g.globalAlpha = 0.2 + 0.4 * (0.5 + 0.5 * Math.sin(t * 1.5 * s.z + s.p)); g.fillRect(s.x * W, s.y * H, s.s * 0.8, s.s * 0.8); }
+      g.globalCompositeOperation = 'lighter';
+      const C = [A, B, spec.g1 || A];
+      for (let i = 0; i < 3; i++) {
+        const base = H * (0.14 + i * 0.1), amp = 26 + i * 10, gr = g.createLinearGradient(0, base - amp, 0, base + 170);
+        gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.25, C[i]); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.globalAlpha = 0.42 + flash * 0.3; g.fillStyle = gr; g.beginPath();
+        const yAt = (x) => base + Math.sin(x * 0.006 + t * (0.35 + i * 0.12) + i * 2) * amp + Math.sin(x * 0.017 - t * 0.6) * 10 + (mx == null ? 0 : Math.exp(-(((x - mx) / 140) ** 2)) * ((my - base) * 0.25));
+        g.moveTo(0, yAt(0)); for (let x = 0; x <= W + 12; x += 12) g.lineTo(x, yAt(x));
+        for (let x = W + 12; x >= 0; x -= 12) g.lineTo(x, yAt(x) + 170 + Math.sin(x * 0.01 + t) * 30);
+        g.closePath(); g.fill();
+      }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    } else if (kind === 'ocean') {
+      glow(W * 0.5, H + 40, Math.max(W, H) * 0.7, spec.g1, 0.45);
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 4; i++) {
+        const x = W * (0.15 + i * 0.25) + Math.sin(t * 0.3 + i) * 40 + (mx == null ? 0 : (mx - W / 2) * 0.08);
+        const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, A); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.globalAlpha = 0.06 + 0.03 * Math.sin(t * 0.7 + i * 2); g.fillStyle = gr; g.beginPath(); g.moveTo(x - 20, 0); g.lineTo(x + 30, 0); g.lineTo(x + 140, H); g.lineTo(x + 40, H); g.closePath(); g.fill();
+      }
+      g.globalCompositeOperation = 'source-over';
+      g.strokeStyle = B; g.lineWidth = 1;
+      for (const b of bits) {
+        b.y -= b.vy * (1.4 + flash * 2); b.x += Math.sin(t * 2 + b.ph) * 0.4;
+        if (mx != null) { const dx = b.x - mx, dy = b.y - my, d = Math.hypot(dx, dy); if (d < 80 && d > 0) b.x += dx / d * 1.2; }
+        if (b.y < -10) { b.y = H + 10; b.x = rnd(0, W); }
+        g.globalAlpha = 0.45; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 6.29); g.stroke();
+        g.globalAlpha = 0.6; g.fillStyle = '#ffffff'; g.fillRect(b.x - b.r * 0.4, b.y - b.r * 0.5, 1.4, 1.4);
+      }
+      g.globalAlpha = 1;
+    } else if (kind === 'embers') {
+      glow(W * 0.5, H + 60, Math.max(W, H) * 0.55, spec.g1, 0.55 + 0.08 * Math.sin(t * 3) + flash * 0.3);
+      if (mx != null && now - lastMove < 2500) glow(mx, my, 110, A, 0.18);
+      g.globalCompositeOperation = 'lighter';
+      for (const b of bits) {
+        b.life -= 0.004 + b.vy * 0.003; b.y -= b.vy * (1.6 + flash * 3); b.x += Math.sin(t * 2.2 + b.ph) * 0.7;
+        if (mx != null) { const dx = b.x - mx, dy = b.y - my, d = Math.hypot(dx, dy); if (d < 100 && d > 0) b.x += dx / d * 0.9; }
+        if (b.life <= 0 || b.y < -10) { b.life = 1; b.y = H + rnd(0, 30); b.x = rnd(W * 0.1, W * 0.9); }
+        const a = b.life * (0.6 + 0.4 * Math.sin(t * 9 + b.ph));
+        glow(b.x, b.y, b.r * 3, b.life > 0.5 ? B : A, a * 0.8); g.globalAlpha = Math.max(0, a); g.fillStyle = '#fff7ed'; g.fillRect(b.x - 0.8, b.y - 0.8, 1.6, 1.6);
+      }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    } else if (kind === 'sakura') {
+      glow(W * 0.85, H * 0.1, 260, spec.g1, 0.4);
+      for (const b of bits) {
+        b.y += b.vy * (1 + flash); b.x += 0.5 + Math.sin(t + b.ph) * 0.6 + b.vx; b.vx *= 0.95; b.a += b.spin;
+        if (mx != null) { const dx = b.x - mx, dy = b.y - my, d = Math.hypot(dx, dy); if (d < 110 && d > 0) { b.vx += dx / d * 0.5; b.a += 0.05; } }
+        if (b.y > H + 10 || b.x > W + 10) { b.y = rnd(-40, -5); b.x = rnd(-W * 0.3, W); }
+        g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.globalAlpha = 0.75; g.fillStyle = b.c === B ? '#fdf2f8' : A;
+        g.beginPath(); g.ellipse(0, 0, b.r * 1.3, b.r * 0.7 * Math.abs(Math.sin(t * 2 + b.ph)) + 0.8, 0, 0, 6.29); g.fill(); g.restore();
+      }
+      g.globalAlpha = 1;
+    } else if (kind === 'bokeh') {
+      g.globalCompositeOperation = 'lighter';
+      const px = mx == null ? 0 : mx - W / 2, py = my == null ? 0 : my - H / 2;
+      for (const b of bits) {
+        b.x += Math.sin(t * 0.2 + b.ph) * 0.25 * b.z; b.y += Math.cos(t * 0.17 + b.ph) * 0.2 * b.z;
+        if (b.x < -80) b.x = W + 80; if (b.x > W + 80) b.x = -80; if (b.y < -80) b.y = H + 80; if (b.y > H + 80) b.y = -80;
+        glow(b.x - px * 0.05 * b.z, b.y - py * 0.05 * b.z, b.r * (1 + flash * 0.4), b.c, (0.16 + 0.1 * Math.sin(t * 0.9 + b.ph)) * (0.6 + b.z * 0.6));
+      }
+      g.globalCompositeOperation = 'source-over';
+    } else if (kind === 'coderain') {
+      g.font = '13px Consolas, monospace';
+      for (let i = 0; i < lanes.length; i++) {
+        const c = lanes[i], x = i * 14 + 2, near = mx != null && Math.abs(x - mx) < 50;
+        c.y += c.v * (near ? 1.8 : 1) * (1 + flash * 2);
+        if (c.y - c.len * 15 > H) { c.y = rnd(-200, 0); c.v = rnd(2, 5); c.len = Math.floor(rnd(8, 22)); }
+        for (let j = 0; j < c.len; j++) {
+          const y = c.y - j * 15; if (y < -15 || y > H + 15) continue;
+          g.globalAlpha = j === 0 ? 0.95 : (1 - j / c.len) * (near ? 0.85 : 0.55);
+          g.fillStyle = j === 0 ? '#ecfdf5' : near ? B : A;
+          g.fillText(GLYPHS[(Math.floor(t * 8) + i * 7 + j * 3) % GLYPHS.length], x, y);
+        }
+      }
+      g.globalAlpha = 1;
     }
     for (const s of sparks) { s.x += s.vx; s.y += s.vy; s.vy += s.g || 0; s.life -= 0.022; if (s.life > 0) star4(s.x, s.y, s.s * s.life + 0.3, s.c, s.life); }
     if (sparks.length > 400) sparks.splice(0, sparks.length - 400);

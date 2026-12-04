@@ -30,6 +30,24 @@
       names: { twitch: '#b26bff', tiktok: '#00f0ff', youtube: '#ff4d4d', kick: '#66ff00' }, radius: 2, font: 'Consolas', nameStyle: 'caps', fx: { glow: true, scan: true, neon: true } },
     daylight: { name: 'Daylight', kind: 'Light', bg: '#f6f3ee', box: '#ffffff', field: '#ece7df', line: '#ddd5c9', text: '#24211d', dim: '#6f675c', accent: '#5b4bd6', accent2: '#c2610c', live: '#dc2626', mod: '#059669', num: '#24211d', onAccent: '#ffffff',
       names: { twitch: '#7c3aed', tiktok: '#0e7490', youtube: '#dc2626', kick: '#4d7c0f' }, radius: 10 },
+    midnight: { name: 'Midnight Blue', kind: 'Color', bg: '#0b1020', box: '#141b33', field: '#080c18', line: '#26304f', text: '#e8ecff', dim: '#98a2c8', accent: '#6366f1', accent2: '#38bdf8', live: '#f43f5e', mod: '#38bdf8', num: '#c7d2fe', onAccent: '#ffffff',
+      names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#bef264' }, radius: 10 },
+    rosegold: { name: 'Rose Gold', kind: 'Color', bg: '#1a1416', box: '#271d20', field: '#120d0f', line: '#45343a', text: '#fbeff1', dim: '#c9a9b0', accent: '#e8a0a8', accent2: '#f2c38b', live: '#f43f5e', mod: '#f2c38b', num: '#ffd9de', onAccent: '#2a1014',
+      names: { twitch: '#d8b4fe', tiktok: '#7dd3fc', youtube: '#fda4af', kick: '#d9f99d' }, radius: 12 },
+    candy: { name: 'Candy', kind: 'Color', bg: '#1b1024', box: '#2a1838', field: '#140b1b', line: '#4b2d63', text: '#fff5fd', dim: '#d9b3e6', accent: '#f472b6', accent2: '#a3e635', live: '#fb7185', mod: '#67e8f9', num: '#fbcfe8', onAccent: '#2a0018',
+      names: { twitch: '#d8b4fe', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#bef264' }, radius: 16 },
+    mono: { name: 'Black and White', kind: 'Color', bg: '#0a0a0a', box: '#161616', field: '#050505', line: '#2e2e2e', text: '#f5f5f5', dim: '#9a9a9a', accent: '#f5f5f5', accent2: '#bdbdbd', live: '#ef4444', mod: '#d4d4d4', num: '#ffffff', onAccent: '#0a0a0a',
+      names: { twitch: '#d4d4d4', tiktok: '#e5e5e5', youtube: '#f5f5f5', kick: '#bdbdbd' }, radius: 6 },
+    sunset: { name: 'Sunset', kind: 'Advanced', bg: '#1a0b1e', box: '#2a1530', field: '#12071a', line: '#55305e', text: '#fff1eb', dim: '#d7aebd', accent: '#fb7185', accent2: '#fbbf24', live: '#ef4444', mod: '#fbbf24', num: '#ffe4cc', onAccent: '#2a0010',
+      names: { twitch: '#d8b4fe', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#d9f99d' }, bgMode: 'gradient', g1: '#7c2d12', g2: '#9d174d', g3: '#4c1d95', see: 50, radius: 12, fx: { glass: true, glow: true } },
+    royal: { name: 'Royal', kind: 'Advanced', bg: '#120a24', box: '#1f1238', field: '#0c0618', line: '#3d2670', text: '#f7f1ff', dim: '#b9a6dc', accent: '#a855f7', accent2: '#facc15', live: '#f43f5e', mod: '#facc15', num: '#fde68a', onAccent: '#ffffff',
+      names: { twitch: '#d8b4fe', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#d9f99d' }, radius: 10, fx: { glow: true } },
+    toxic: { name: 'Toxic', kind: 'Advanced', bg: '#0a0f05', box: '#141d0a', field: '#060a03', line: '#3f6212', text: '#f7fee7', dim: '#a3b78a', accent: '#a3e635', accent2: '#facc15', live: '#f43f5e', mod: '#bef264', num: '#d9f99d', onAccent: '#0a1400',
+      names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#d9f99d' }, radius: 4, fx: { glow: true, neon: true } },
+    ice: { name: 'Ice', kind: 'Light', bg: '#eef6fb', box: '#ffffff', field: '#e2eef6', line: '#c9dce8', text: '#0f2433', dim: '#5a7487', accent: '#0284c7', accent2: '#7c3aed', live: '#dc2626', mod: '#0d9488', num: '#0f2433', onAccent: '#ffffff',
+      names: { twitch: '#7c3aed', tiktok: '#0e7490', youtube: '#dc2626', kick: '#4d7c0f' }, radius: 10 },
+    peach: { name: 'Peach', kind: 'Light', bg: '#fff4ee', box: '#ffffff', field: '#fbe7dc', line: '#f1d3c3', text: '#2b1a12', dim: '#7a5b4c', accent: '#ea580c', accent2: '#db2777', live: '#dc2626', mod: '#059669', num: '#2b1a12', onAccent: '#ffffff',
+      names: { twitch: '#7c3aed', tiktok: '#0e7490', youtube: '#dc2626', kick: '#4d7c0f' }, radius: 14 },
     spotlight: { name: 'Spotlight', kind: 'Moving', bg: '#0c0c10', box: '#17171f', field: '#08080b', line: '#2c2c3a', text: '#f2f2f7', dim: '#a2a2b6', accent: '#fbbf24', accent2: '#f472b6', live: '#fb7185', mod: '#fde68a', num: '#fde68a', onAccent: '#1a1000',
       names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#bef264' }, see: 28, radius: 10, motion: 'spotlight' },
     galaxy: { name: 'Galaxy', kind: 'Moving', bg: '#05060f', box: '#10122a', field: '#04050c', line: '#2a2f63', text: '#eef0ff', dim: '#a3a9d8', accent: '#8b5cf6', accent2: '#facc15', live: '#f472b6', mod: '#a5b4fc', num: '#e0d4ff', onAccent: '#ffffff',
@@ -40,6 +58,20 @@
       names: { twitch: '#d8b4fe', tiktok: '#00e5ff', youtube: '#ff8fab', kick: '#a3ff7a' }, see: 34, radius: 6, motion: 'synth', fx: { neon: true } },
     fireflies: { name: 'Fireflies', kind: 'Moving', bg: '#06110c', box: '#0f2119', field: '#06110c', line: '#24473a', text: '#eaf7ee', dim: '#9ec2ad', accent: '#d9f99d', accent2: '#fde68a', live: '#fb7185', mod: '#86efac', num: '#ecfccb', onAccent: '#0b1a0f',
       names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#d9f99d' }, g1: '#14532d', see: 38, radius: 12, motion: 'fireflies' },
+    snow: { name: 'Snowfall', kind: 'Moving', bg: '#0a1220', box: '#132036', field: '#08101c', line: '#2a3d5c', text: '#eef6ff', dim: '#9fb4d0', accent: '#7dd3fc', accent2: '#e0f2fe', live: '#fb7185', mod: '#bae6fd', num: '#e0f2fe', onAccent: '#04121f',
+      names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#bef264' }, g1: '#1e3a8a', see: 34, radius: 12, motion: 'snow', fx: { glass: true } },
+    borealis: { name: 'Northern Lights', kind: 'Moving', bg: '#050b14', box: '#0e1a26', field: '#040910', line: '#1f3a44', text: '#ecfdf5', dim: '#94c7b8', accent: '#34d399', accent2: '#a78bfa', live: '#f472b6', mod: '#5eead4', num: '#a7f3d0', onAccent: '#02140c',
+      names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#bef264' }, g1: '#22d3ee', see: 50, radius: 12, motion: 'borealis', fx: { glass: true } },
+    ocean: { name: 'Deep Sea', kind: 'Moving', bg: '#03111c', box: '#082233', field: '#020c14', line: '#164b63', text: '#e6f9ff', dim: '#8bbfd1', accent: '#22d3ee', accent2: '#5eead4', live: '#fb7185', mod: '#67e8f9', num: '#a5f3fc', onAccent: '#00141c',
+      names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#bef264' }, g1: '#0e7490', see: 40, radius: 14, motion: 'ocean', fx: { glass: true } },
+    embers: { name: 'Campfire', kind: 'Moving', bg: '#140a06', box: '#24130b', field: '#0e0704', line: '#4a2614', text: '#fff3e8', dim: '#d0a88c', accent: '#fb923c', accent2: '#fde047', live: '#ef4444', mod: '#fdba74', num: '#fed7aa', onAccent: '#1f0a00',
+      names: { twitch: '#d8b4fe', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#d9f99d' }, g1: '#9a3412', see: 44, radius: 10, motion: 'embers' },
+    sakura: { name: 'Cherry Blossom', kind: 'Moving', bg: '#1a0f17', box: '#2a1825', field: '#130a11', line: '#4d2a44', text: '#fff0f6', dim: '#d8a9c2', accent: '#f9a8d4', accent2: '#fde68a', live: '#fb7185', mod: '#fbcfe8', num: '#fce7f3', onAccent: '#2a0a1a',
+      names: { twitch: '#d8b4fe', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#d9f99d' }, g1: '#831843', see: 36, radius: 16, motion: 'sakura', fx: { glass: true } },
+    bokeh: { name: 'City Lights', kind: 'Moving', bg: '#0b0a14', box: '#16152a', field: '#08070f', line: '#2e2b52', text: '#f5f3ff', dim: '#a9a5cf', accent: '#f59e0b', accent2: '#38bdf8', live: '#f43f5e', mod: '#fcd34d', num: '#fde68a', onAccent: '#1a0f00',
+      names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#bef264' }, g1: '#7c3aed', g2: '#0ea5e9', g3: '#f43f5e', see: 40, radius: 12, motion: 'bokeh', fx: { glass: true } },
+    coderain: { name: 'Code Rain', kind: 'Moving', bg: '#020a05', box: '#06160c', field: '#010603', line: '#0f3d1f', text: '#d1fae5', dim: '#6fb58b', accent: '#22c55e', accent2: '#a3e635', live: '#f43f5e', mod: '#4ade80', num: '#86efac', onAccent: '#001a08',
+      names: { twitch: '#c4b5fd', tiktok: '#67e8f9', youtube: '#fda4af', kick: '#bef264' }, see: 30, radius: 4, font: 'Consolas', motion: 'coderain' },
     mine: { name: 'My theme', kind: 'Theme studio' },
   };
   const IDS = Object.keys(BUILT);
@@ -68,7 +100,7 @@
     if (!['compact', 'cozy', 'roomy'].includes(out.density)) out.density = 'cozy';
     if (!(out.font in FONTS)) out.font = '';
     if (!['bold', 'caps', 'plain'].includes(out.nameStyle)) out.nameStyle = 'bold';
-    if (!['', 'spotlight', 'galaxy', 'lava', 'synth', 'fireflies'].includes(out.motion)) out.motion = '';
+    if (!['', 'spotlight', 'galaxy', 'lava', 'synth', 'fireflies', 'snow', 'borealis', 'ocean', 'embers', 'sakura', 'bokeh', 'coderain'].includes(out.motion)) out.motion = '';
     if (!['platform', 'theme', 'own'].includes(out.nameMode)) out.nameMode = 'platform';
     return out;
   }
@@ -141,17 +173,21 @@
   };
 
   // The palette button at the top: one click to change, mid-stream.
+  // The menu, in groups, so a long list stays easy to scan.
+  const GROUPS = [['Still', IDS.filter((id) => ['Your colors', 'Color'].includes(BUILT[id].kind))], ['Light', IDS.filter((id) => BUILT[id].kind === 'Light')],
+    ['Fancy', IDS.filter((id) => BUILT[id].kind === 'Advanced')], ['Moving', IDS.filter((id) => BUILT[id].kind === 'Moving')], ['Yours', IDS.filter((id) => BUILT[id].kind === 'Theme studio')]].filter(([, ids]) => ids.length);
   let pop = null;
   function closePop() { if (pop) { pop.remove(); pop = null; } }
   function togglePop(btn) {
     if (pop) { closePop(); return; }
     const on = settings.theme;
     pop = el('div', { class: 'thPop', role: 'menu', 'aria-label': 'Theme' }, el('h4', {}, 'Theme'),
-      ...IDS.map((id) => el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(id === on), class: 'thOpt' + (id === on ? ' sel' : ''), on: { click: () => { use(id); closePop(); } } }, swatch(id), el('span', {}, BUILT[id].name), id === on ? el('small', {}, 'on') : '')),
+      el('div', { class: 'thList' }, ...GROUPS.flatMap(([title, ids]) => [el('h5', {}, title), ...ids.map((id) => el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(id === on), class: 'thOpt' + (id === on ? ' sel' : ''), on: { click: () => { use(id); closePop(); } } }, swatch(id), el('span', {}, BUILT[id].name), id === on ? el('small', {}, 'on') : ''))])),
       el('div', { class: 'thFoot' }, el('button', { type: 'button', on: { click: () => { closePop(); openStudio(); } } }, 'Theme studio'), el('button', { type: 'button', on: { click: () => { closePop(); MCH.app.openPanel('Themes'); } } }, 'All in Settings')));
     document.body.append(pop);
     const r = btn.getBoundingClientRect();
     pop.style.top = Math.round(r.bottom + 4) + 'px';
+    pop.style.maxHeight = Math.max(200, innerHeight - r.bottom - 12) + 'px';
     pop.style.left = Math.max(6, Math.min(innerWidth - pop.offsetWidth - 6, Math.round(r.right - pop.offsetWidth))) + 'px';
     const first = pop.querySelector('.thOpt.sel') || pop.querySelector('.thOpt');
     if (first) first.focus();
@@ -207,6 +243,8 @@
     return el('label', { class: 'stRow' }, el('span', {}, label), i);
   };
   const seg = (label, key, opts) => el('div', { class: 'stRow' }, el('span', {}, label), el('span', { class: 'stSeg' }, ...Object.entries(opts).map(([v, t]) => el('button', { type: 'button', class: clean(settings.studio)[key] === v ? 'on' : '', 'aria-pressed': String(clean(settings.studio)[key] === v), on: { click: () => { edit((s) => { s[key] = v; }); MCH.app.renderPanel(); } } }, t))));
+  // A dropdown, for lists too long for a row of buttons.
+  const drop = (label, key, opts) => { const d = el('select', { 'aria-label': label }, ...Object.entries(opts).map(([v, t]) => el('option', { value: v, selected: clean(settings.studio)[key] === v }, t))); d.addEventListener('change', () => { edit((st) => { st[key] = d.value; }); }); return el('div', { class: 'stRow' }, el('span', {}, label), d); };
   const range = (label, key, min, max, unit) => {
     const v = el('small', {}, clean(settings.studio)[key] + unit);
     const r = el('input', { type: 'range', min, max, value: clean(settings.studio)[key], 'aria-label': label });
@@ -259,7 +297,7 @@
           color('Mod highlight', () => s.mod, (x, v) => { x.mod = v; })),
         el('div', { class: 'stCard' }, el('h3', {}, 'Shape and text'),
           range('Corners', 'radius', 0, 18, ' px'), seg('Spacing', 'density', { compact: 'Compact', cozy: 'Cozy', roomy: 'Roomy' }),
-          seg('Moving background', 'motion', { '': 'None', spotlight: 'Spotlight', galaxy: 'Galaxy', lava: 'Lava', synth: 'Synthwave', fireflies: 'Fireflies' }),
+          drop('Moving background', 'motion', { '': 'None', spotlight: 'Spotlight', galaxy: 'Galaxy', lava: 'Lava', synth: 'Synthwave', fireflies: 'Fireflies', snow: 'Snowfall', borealis: 'Northern Lights', ocean: 'Deep Sea', embers: 'Campfire', sakura: 'Cherry Blossom', bokeh: 'City Lights', coderain: 'Code Rain' }),
           seg('Font', 'font', FONTS), seg('Names', 'nameStyle', { bold: 'Bold', caps: 'CAPS', plain: 'Plain' }), range('Box see-through', 'see', 0, 70, '%')),
         el('div', { class: 'stCard' }, el('h3', {}, 'Effects'),
           toggle('Frosted glass boxes', 'glass'), toggle('Glow on big alerts', 'glow'), toggle('Chat bubbles', 'bubbles'),

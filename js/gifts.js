@@ -1,7 +1,6 @@
 (function () {
   'use strict';
-  // Gift alerts: a sound, an animation over the whole dock, and TikTok's own LIVE page in a window,
-  // where TikTok plays its real gift animations. Only you see any of it; nothing reaches the stream.
+  // Gift alerts: a sound and an animation over the whole dock. Only you see any of it; nothing reaches the stream.
   const { el, settings } = MCH;
   const { accounts, label, section, toast } = MCH.app;
 
@@ -16,12 +15,19 @@
   const MATCH = [[/jet|plane|rocket|airplane|helicopter|ufo/i, 'fly'], [/whale|dolphin|fish|shark|ocean|mermaid|swan|duck/i, 'splash'], [/rose|heart|love|kiss|hug/i, 'hearts'],
     [/lion|crown|king|queen|throne|castle|trophy/i, 'spot'], [/universe|galaxy|planet|star|meteor|space|moon/i, 'warp'], [/firework|party|celebrat|confetti|cake/i, 'fireworks'],
     [/balloon/i, 'balloons'], [/coin|money|gold|treasure|diamond|gem|bits?\b|super chat|sticker/i, 'rain'], [/lightning|thunder|dragon|car\b|motorcycle|bomb/i, 'shock']];
-  function kindFor(e, big) {
-    const s = settings.giftStyle;
+  // This account's own choices, or the main ones. fx/tone: '' = same as the main setting, 'off', or a style/sound.
+  const per = (a) => (a && settings.giftPer && settings.giftPer[a.id]) || { fx: '', tone: '' };
+  function kindFor(e, big, a) {
+    const own = per(a).fx, s = own && own !== 'off' && STYLES[own] ? own : settings.giftStyle;
     if (s !== 'match' && STYLES[s]) return s;
     if (e.kind === 'subs') return 'balloons';
     const hit = MATCH.find(([re]) => re.test(String(e.thing || e.text || '')));
     return hit ? hit[1] : big ? 'fireworks' : 'burst';
+  }
+  // Over your amounts, a gift gets the long sound.
+  function isLong(e) {
+    const L = settings.giftLong || {}, over = (v, at) => at > 0 && (Number(v) || 0) >= at;
+    return over(e.coins, L.diamonds) || over(e.bits, L.bits) || over(e.subs, L.gifted) || over(e.money, L.money);
   }
   const isGift = (e) => e.kind === 'gifts' || (e.kind === 'subs' && /^gifted/.test(e.text || ''));
   const PIC = /^https:\/\/[^\s"<>\\]{8,800}$/;
@@ -32,18 +38,27 @@
   let ac = null;
   const TONES = { bleep: ['Bleep', [[1046, 0, 'square', 0.09], [1568, 0.07, 'square', 0.12]]], bloop: ['Bloop', [[330, 0, 'sine', 0.25], [196, 0.12, 'sine', 0.3]]], coin: ['Coin', [[988, 0, 'square', 0.08], [1319, 0.08, 'square', 0.3]]],
     chime: ['Soft chime', [[880, 0, 'sine', 0.5], [1320, 0.12, 'sine', 0.5]]], bell: ['Bell', [[660, 0, 'sine', 1.2], [990, 0, 'sine', 1.2], [1320, 0.02, 'sine', 1.2]]], pop: ['Pop', [[520, 0, 'triangle', 0.4], [780, 0.06, 'triangle', 0.4]]] };
-  function beep(big) {
+  // Longer sounds, for gifts over your amounts (such as 1,000 diamonds or 2 gifted subs).
+  const note = (list, type, step, last) => list.map((f, i) => [f, i * step, type, i === list.length - 1 ? last : step + 0.04]);
+  const LONGS = { fanfare: ['Fanfare', note([523, 659, 784, 1047], 'triangle', 0.15, 0.8)], levelup: ['Level up', note([523, 659, 784, 1047, 1319, 1568], 'square', 0.09, 0.5)],
+    jackpot: ['Jackpot', note([988, 1319, 988, 1319, 988, 1319, 1568], 'square', 0.1, 0.6)], sparkle: ['Sparkle', note([1760, 1568, 1319, 1568, 1760, 2093], 'sine', 0.1, 0.9)],
+    bigbell: ['Big bell', [[440, 0, 'sine', 2.2], [660, 0, 'sine', 2.2], [880, 0.01, 'sine', 2], [1320, 0.02, 'sine', 1.6]]], twice: ['Short sound twice, higher', null] };
+  // long: a gift over your amounts. pickTone / pickLong: this account's own sounds, if it has them.
+  function beep(long, pickTone, pickLong) {
     try {
       ac = ac || new AudioContext();
       if (ac.state === 'suspended') ac.resume();
       const vol = Math.min(1, Math.max(0, settings.giftVolume / 100));
       if (!vol) return;
-      const tone = settings.giftTone, notes = (TONES[tone] || TONES.bleep)[1];
-      for (const r of big ? [0, 0.32] : [0]) for (const [f, at, type, len] of notes) {
+      const tone = TONES[pickTone] ? pickTone : settings.giftTone;
+      const L = long ? LONGS[LONGS[pickLong] ? pickLong : settings.giftLongTone] || LONGS.fanfare : null;
+      const notes = L && L[1] ? L[1] : (TONES[tone] || TONES.bleep)[1];
+      const repeats = L && !L[1] ? [0, 0.32] : [0];
+      for (const r of repeats) for (const [f, at, type, len] of notes) {
         const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + r + at;
         o.type = type;
         o.frequency.setValueAtTime(f * (r ? 1.26 : 1), s);
-        if (tone === 'bloop') o.frequency.exponentialRampToValueAtTime(f * 1.9, s + len);
+        if (tone === 'bloop' && !(L && L[1])) o.frequency.exponentialRampToValueAtTime(f * 1.9, s + len);
         g.gain.setValueAtTime(0.0001, s);
         g.gain.exponentialRampToValueAtTime((type === 'square' ? 0.08 : 0.25) * vol, s + 0.01);
         g.gain.exponentialRampToValueAtTime(0.0001, s + len);
@@ -133,7 +148,7 @@
       return false;
     }
     len = settings.giftLen === 'long' ? 4000 : 2600;
-    kind = kindFor(e, big);
+    kind = kindFor(e, big, a);
     cv.width = innerWidth; cv.height = innerHeight;
     now0 = { key, x: 1 };
     setIcon(e);
@@ -160,45 +175,14 @@
     if (!isGift(e) || !a) return false;
     if (settings.giftKinds === 'tiktok' && a.platform !== 'tiktok') return false;
     let fresh = true;
-    const animate = settings.giftFx === 'all' || (settings.giftFx === 'others' && !(a.platform === 'tiktok' && win.isOpen(a)));
-    if (animate && (settings.giftWhich === 'all' || big) && !document.hidden) fresh = show(e, a, big);
-    if (settings.giftSound && (settings.giftSoundFor === 'all' || big)) { if (fresh) beep(big); return true; }
+    const animate = settings.giftFx === 'all';
+    const own = per(a);
+    if (animate && own.fx !== 'off' && (settings.giftWhich === 'all' || big) && !document.hidden) fresh = show(e, a, big);
+    if (own.tone === 'off') return true; // sound off for this account: no gift sound, and no Activity sound either
+    const long = isLong(e);
+    if (settings.giftSound && (settings.giftSoundFor === 'all' || long)) { if (fresh) beep(long, own.tone, own.long); return true; }
     return false;
   }
-
-  /* ---------- TikTok's own LIVE page in a window ---------- */
-
-  // TikTok draws its real gift animations on its LIVE page, so this opens that page in its own window.
-  const win = (() => {
-    const open = new Map(), was = new Map();
-    const handle = (a) => String((a.cfg && a.cfg.channel) || a.name || '').trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?tiktok\.com\/@?/i, '').split(/[/?#\s]/)[0];
-    const urlOf = (a) => 'https://www.tiktok.com/@' + encodeURIComponent(handle(a)) + '/live';
-    const mine = () => accounts.filter((a) => a.platform === 'tiktok' && !a.link && handle(a));
-    const wanted = (a) => !settings.ttWinSkip.includes(a.id);
-    const isOpen = (a) => { const w = open.get(a.id); return !!(w && !w.closed); };
-    function show(a) {
-      if (isOpen(a)) { try { open.get(a.id).focus(); } catch { /* fine */ } return true; }
-      // Kept linked to the dock, so the dock can close it again when the stream ends.
-      const w = window.open(urlOf(a), 'mchTikTokLive' + String(a.id).replace(/\W/g, ''), 'width=430,height=780');
-      if (!w) return false;
-      open.set(a.id, w);
-      return true;
-    }
-    function hide(a) { const w = open.get(a.id); try { if (w && !w.closed) w.close(); } catch { /* fine */ } open.delete(a.id); }
-    function hideAll() { for (const a of mine()) hide(a); }
-    // By itself: opens when that TikTok account goes live, closes when it ends.
-    function tick() {
-      for (const a of mine()) {
-        const live = a.viewers != null, before = was.get(a.id);
-        was.set(a.id, live);
-        if (settings.ttWindow !== 'auto' || !wanted(a) || a.demo) continue; // demo accounts are made up
-        if (live && !before) show(a);
-        if (!live && before) hide(a);
-      }
-    }
-    setInterval(tick, 3000);
-    return { show, hide, hideAll, isOpen, mine, handle, urlOf, wanted, tick };
-  })();
 
   /* ---------- settings ---------- */
 
@@ -212,37 +196,54 @@
     const check = (text, k, after) => { const c = el('input', { type: 'checkbox', checked: !!settings[k] }); c.addEventListener('change', () => { settings[k] = c.checked; save(); if (after) after(); }); return el('label', { class: 'check' }, c, text); };
     const vol = el('input', { type: 'range', min: 0, max: 100, value: settings.giftVolume, 'aria-label': 'Gift sound volume' });
     vol.addEventListener('change', () => { settings.giftVolume = Number(vol.value); save(); beep(false); });
-    const sample = (name, thing, coins, big, emoji) => el('button', { type: 'button', on: { click: () => { const a = accounts.find((x) => x.platform === 'tiktok') || accounts[0] || { platform: 'tiktok', id: 'test', name: 'TikTok' }; const e = { kind: 'gifts', acct: a.id + 'test', who: 'Test viewer', thing, text: 'sent ' + thing + (coins ? ' (' + coins.toLocaleString() + ' coins)' : ''), coins, emoji }; now0 = null; show(e, a, big); if (settings.giftSound) beep(big); } } }, emoji + ' ' + name);
+    // Each account can have its own animation and sound, or none.
+    const setPer = (a, k, v) => {
+      const cur = { ...per(a), [k]: v };
+      if (cur.fx || cur.tone || cur.long) settings.giftPer = { ...settings.giftPer, [a.id]: cur };
+      else { const rest = { ...settings.giftPer }; delete rest[a.id]; settings.giftPer = rest; }
+      save();
+    };
+    const perPick = (a, k, text, opts, after) => {
+      const s = el('select', { 'aria-label': text + ' for ' + label(a) }, el('option', { value: '', selected: !per(a)[k] }, 'Same as above'), el('option', { value: 'off', selected: per(a)[k] === 'off' }, 'Off'),
+        ...Object.entries(opts).map(([v, t]) => el('option', { value: v, selected: per(a)[k] === v }, t[0])));
+      s.addEventListener('change', () => { setPer(a, k, s.value); if (after) after(s.value); });
+      return el('label', {}, text, s);
+    };
+    const acctRow = (a) => el('div', { class: 'gfAcct' }, el('div', { class: 'gfAcctName' }, MCH.app.logo(a.platform), el('b', {}, label(a))),
+      el('div', { class: 'gfAcctPicks' }, perPick(a, 'fx', 'Animation', STYLES), perPick(a, 'tone', 'Short sound', TONES, (v) => { if (v !== 'off') beep(false, v); }),
+        perPick(a, 'long', 'Long sound', LONGS, (v) => { if (v !== 'off') beep(true, per(a).tone, v); })));
+    const amount = (text, k, step) => {
+      const i = el('input', { type: 'number', min: 0, max: 1000000, step, value: settings.giftLong[k], 'aria-label': text });
+      i.addEventListener('change', () => { settings.giftLong = { ...settings.giftLong, [k]: Math.max(0, Math.min(1000000, Math.round(Number(i.value) || 0))) }; i.value = settings.giftLong[k]; save(); });
+      return el('label', {}, text, i);
+    };
+    const sample = (name, thing, coins, big, emoji) => el('button', { type: 'button', on: { click: () => { const a = accounts.find((x) => x.platform === 'tiktok') || accounts[0] || { platform: 'tiktok', id: 'test', name: 'TikTok' }; const e = { kind: 'gifts', acct: a.id + 'test', who: 'Test viewer', thing, text: 'sent ' + thing + (coins ? ' (' + coins.toLocaleString() + ' coins)' : ''), coins, emoji }; now0 = null; show(e, a, big); if (settings.giftSound) beep(big); } } }, name);
+    const testLong = el('button', { type: 'button', on: { click: () => beep(true) } }, 'Hear long sound');
     const gift = section('Gift alerts',
       el('p', { class: 'dim' }, 'When someone sends a gift, bits, gifted subs or a Super Chat: a sound so you know to look, and an animation over the whole dock. Only you see it.'),
-      pick('Animation', 'giftFx', { others: 'Every account, except TikTok while its LIVE window is open', all: 'Every account, TikTok too', off: 'Off' }),
+      pick('Animation', 'giftFx', { all: 'On', off: 'Off' }),
       pick('Style', 'giftStyle', STYLES),
       el('p', { class: 'dim' }, 'Match the gift picks by name: Jet and Rocket fly by, Whale splashes, Rose and Heart float hearts, Lion gets the spotlight, Universe goes to warp speed, coins and bits rain, and big gifts get fireworks.'),
       pick('For', 'giftWhich', { all: 'Every gift', big: 'Only big gifts (your Big alerts numbers)' }),
       pick('Counts as a gift', 'giftKinds', { all: 'TikTok and Kick gifts, gifted subs, bits, Super Chats', tiktok: 'Only TikTok gifts' }),
       pick('How long', 'giftLen', { short: 'Short (2.5 seconds)', long: 'Long (4 seconds)' }),
-      el('div', { class: 'row left' }, sample('Rose', 'Rose', 1, false, '🌹'), sample('Jet', 'Jet', 4888, true, '✈️'), sample('Whale', 'Whale diving', 2150, true, '🐋'), sample('Lion', 'Lion', 29999, true, '🦁'), sample('Universe', 'Universe', 44999, true, '🪐')),
+      el('div', { class: 'row left' }, sample('Test it', 'Rose', 1, false, '🎁'), sample('Test a big one', 'Lion', 29999, true, '🦁')),
       el('h4', {}, 'Sound'),
       check('Play a sound for gifts', 'giftSound'),
-      pick('Sound for', 'giftSoundFor', { all: 'Every gift', big: 'Only big gifts' }),
-      pick('Sound', 'giftTone', Object.fromEntries(Object.entries(TONES).map(([k, v]) => [k, v[0]])), () => beep(false)),
+      pick('Sound for', 'giftSoundFor', { all: 'Every gift', big: 'Only gifts over the amounts below' }),
+      pick('Short sound', 'giftTone', TONES, () => beep(false)),
+      pick('Long sound', 'giftLongTone', LONGS, () => beep(true)),
       el('label', {}, 'Volume', vol),
-      el('p', { class: 'dim' }, 'Big gifts play it twice, a little higher. Gift spam stacks into one animation that counts up, with one sound. The Activity sound still covers follows, subs and raids.'));
+      el('p', { class: 'dim' }, 'Gifts at or over these amounts play the long sound. Smaller ones play the short sound. Gifted subs counts Twitch, Kick and YouTube. 0 means never long.'),
+      el('div', { class: 'gfAmounts' }, amount('TikTok diamonds', 'diamonds', 100), amount('Gifted subs', 'gifted', 1), amount('Twitch bits', 'bits', 100), amount('Super Chat / Kicks ($)', 'money', 1)),
+      el('div', { class: 'row left' }, testLong),
+      el('p', { class: 'dim' }, 'Gift spam stacks into one animation that counts up, with one sound. The Activity sound still covers follows, subs and raids.'),
+      el('h4', {}, 'Each account'),
+      ...(accounts.length ? accounts.map(acctRow) : [el('p', { class: 'dim' }, 'Add an account first.')]),
+      el('p', { class: 'dim' }, 'Give each account its own animation and sounds, or turn any of them off for that account. Same as above uses the choices at the top. The gift still shows in Activity either way.'));
 
-    const list = win.mine();
-    const rows = list.map((a) => {
-      const c = el('input', { type: 'checkbox', checked: win.wanted(a) });
-      c.addEventListener('change', () => { settings.ttWinSkip = settings.ttWinSkip.filter((x) => x !== a.id).concat(c.checked ? [] : [a.id]); save(); if (!c.checked) win.hide(a); });
-      return el('div', { class: 'ttwRow' }, el('label', { class: 'check' }, c, label(a) + ' (@' + win.handle(a) + ')'),
-        el('button', { type: 'button', on: { click: () => { if (win.isOpen(a)) win.hide(a); else if (!win.show(a)) toast('OBS did not open the window.'); MCH.app.renderPanel(); } } }, win.isOpen(a) ? 'Close' : 'Open now'));
-    });
-    const tt = section('TikTok LIVE window',
-      el('p', { class: 'dim' }, 'TikTok’s own LIVE page in a window of its own, where TikTok plays its real gift animations, the same ones your viewers see. The dock cannot copy those animations, so this shows TikTok’s page itself.'),
-      pick('Open', 'ttWindow', { auto: 'By itself when a TikTok account goes live, and close when it ends', manual: 'Only when I press Open now', off: 'Never (saves computer power)' }, () => { if (settings.ttWindow === 'off') win.hideAll(); MCH.app.renderPanel(); }),
-      ...(list.length ? rows : [el('p', { class: 'dim' }, 'Add a TikTok account first.')]),
-      el('p', { class: 'dim' }, 'While it is open it plays your stream’s video, so it uses extra internet and computer power: set Open to Never to turn it off. It runs a few seconds behind. Click the speaker on TikTok’s page once so you do not hear yourself. If TikTok asks, sign in there yourself.'));
-    return [gift, tt];
+    return [gift];
   }
 
-  MCH.gifts = { onEvent, sections, show, beep, kindFor, win, STYLES, TONES };
+  MCH.gifts = { onEvent, sections, show, beep, kindFor, isLong, STYLES, TONES, LONGS };
 })();

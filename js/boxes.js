@@ -1,5 +1,16 @@
 (function () {
   'use strict';
+  // Account boxes: balanced rows, so a lone box never leaves a hole beside it (4 boxes: 2 and 2, not 3 and 1).
+  const fit = new ResizeObserver((es) => {
+    for (const { target: box } of es) {
+      const n = box.children.length;
+      if (!n) continue;
+      const min = parseFloat(getComputedStyle(box).getPropertyValue('--bxMin')) || 270;
+      const most = Math.max(1, Math.min(n, Math.floor((box.clientWidth + 6) / (min + 6))));
+      // even: rows of the same size. fill: as many as fit, and the last row stretches to the edge.
+      box.style.setProperty('--cols', String(MCH.settings.boxFit === 'fill' ? most : Math.ceil(n / Math.ceil(n / most))));
+    }
+  });
   // The top of the dock: everything added together, then each account with its own numbers.
   // Four layouts show the same numbers: Boxes, Scoreboard, Switcher and Folding rows.
   const { el, settings } = MCH;
@@ -216,7 +227,9 @@
       c.append(tikFoot(a));
       return c;
     });
-    return [[o], [el('div', { class: 'bxCards' }, ...cards)]];
+    const wrap = el('div', { class: 'bxCards' }, ...cards);
+    fit.disconnect(); fit.observe(wrap);
+    return [[o], [wrap]];
   }
   function scoreboard(t, accts) {
     const o = el('div', { class: 'sbHero' }, el('div', { class: 'sbBig', title: 'Watching now on every account' }, MCH.icon('eye'), el('b', {}, short(t.watching)), el('small', {}, t.since ? 'watching · ' + clock(Date.now() - t.since) : 'watching now')),
@@ -305,7 +318,10 @@
       b.setAttribute('aria-pressed', String(on));
       return b;
     });
-    return MCH.app.section('Top layout', el('p', { class: 'dim' }, 'How your accounts and numbers look at the top. You can change this any time.'), ...cards);
+    const fitPick = el('select', { 'aria-label': 'Boxes in each row' }, ...Object.entries({ even: 'Even rows (4 boxes: 2 and 2)', fill: 'As many as fit (the last row stretches)' }).map(([v, t]) => el('option', { value: v, selected: settings.boxFit === v }, t)));
+    fitPick.addEventListener('change', () => { settings.boxFit = fitPick.value; MCH.saveSettings(); draw(true); });
+    return MCH.app.section('Top layout', el('p', { class: 'dim' }, 'How your accounts and numbers look at the top. You can change this any time.'), ...cards,
+      el('label', {}, 'Boxes in each row, in a wide dock', fitPick), el('p', { class: 'dim' }, 'Either way the boxes fill the whole width, with no empty space.'));
   }
   function numbersSection() {
     const kids = [el('p', { class: 'dim' }, 'Pick the numbers each account shows. They show all the time; ones that only count during a LIVE read 0 or – while offline.')];
