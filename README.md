@@ -9,12 +9,33 @@ A private chat dock for OBS. It runs inside OBS: no server, no extra app, no bro
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.17.1.exe` from the Releases page and follow the steps.
+2. Run `MultiChatHub-Setup-0.17.1.exe` from the Releases page and follow the steps. Older versions are under [All versions](#all-versions).
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
 
 After updating from 0.9.0 or older, sign out of Twitch in the dock and in again once, so Twitch allows the new features (emotes, hype trains, ads and charity).
+
+## All versions
+
+Every version can still be downloaded. Newest first. To go back to an older one, close OBS and run its installer: it replaces the version you have. Each version's full notes are on the [Releases page](https://github.com/PhatNumber1/multi-chat-hub/releases).
+
+| Version | Date | What's new | Download |
+|---|---|---|---|
+| 0.17.1 | 2026-12-04 | Long sound for bigger gifts, sounds per account, Activity platform tabs, 16 new themes | [MultiChatHub-Setup-0.17.1.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.17.1/MultiChatHub-Setup-0.17.1.exe) |
+| 0.17.0 | 2026-12-04 | Gift alerts: a sound and a full-dock animation for every gift | [MultiChatHub-Setup-0.17.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.17.0/MultiChatHub-Setup-0.17.0.exe) |
+| 0.16.0 | 2026-12-04 | Raid history, small red End button on each live account | [MultiChatHub-Setup-0.16.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.16.0/MultiChatHub-Setup-0.16.0.exe) |
+| 0.15.0 | 2026-12-04 | Profile pictures in chat, Raid Random settings and speed | [MultiChatHub-Setup-0.15.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.15.0/MultiChatHub-Setup-0.15.0.exe) |
+| 0.14.0 | 2026-11-29 | Five moving themes | [MultiChatHub-Setup-0.14.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.14.0/MultiChatHub-Setup-0.14.0.exe) |
+| 0.13.0 | 2026-11-29 | Themes, palette button, Theme studio | [MultiChatHub-Setup-0.13.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.13.0/MultiChatHub-Setup-0.13.0.exe) |
+| 0.12.0 | 2026-11-29 | One-click Twitch sign-in, chat history, stream recaps | [MultiChatHub-Setup-0.12.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.12.0/MultiChatHub-Setup-0.12.0.exe) |
+| 0.11.8 | 2026-11-29 | Twitch-style chat, account numbers, Activity, Quick Actions | [MultiChatHub-Setup-0.11.8.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.11.8/MultiChatHub-Setup-0.11.8.exe) |
+| 0.7.0 | 2026-11-25 | Connects to OBS by itself | [MultiChatHub-Setup-0.7.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.7.0/MultiChatHub-Setup-0.7.0.exe) |
+| 0.6.0 | 2026-11-25 | Connection lights, Help and the Helper | [MultiChatHub-Setup-0.6.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.6.0/MultiChatHub-Setup-0.6.0.exe) |
+| 0.5.0 | 2026-11-25 | Several accounts and a new look | [MultiChatHub-Setup-0.5.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.5.0/MultiChatHub-Setup-0.5.0.exe) |
+| 0.4.0 | 2026-11-25 | First installer | [MultiChatHub-Setup-0.4.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.4.0/MultiChatHub-Setup-0.4.0.exe) |
+
+Versions 0.8 to 0.11.7 were test builds that were never released.
 
 ## The top
 

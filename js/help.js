@@ -15,6 +15,7 @@
     obsRemote: ['OBS remote control guide', 'https://obsproject.com/kb/remote-control-guide'],
     aitum: ['Aitum', 'https://aitum.tv/'],
     releases: ['Multi Chat Hub downloads', 'https://github.com/PhatNumber1/multi-chat-hub/releases'],
+    versions: ['All versions (download any of them)', 'https://github.com/PhatNumber1/multi-chat-hub#all-versions'],
     readme: ['Multi Chat Hub on GitHub', 'https://github.com/PhatNumber1/multi-chat-hub'],
     issues: ['Report a problem', 'https://github.com/PhatNumber1/multi-chat-hub/issues'],
   };
@@ -171,7 +172,7 @@
 
       el('h3', {}, 'Privacy and updates'),
       s('Where your sign-ins are kept', p('On this PC, encrypted, inside OBS’s own browser storage. Passwords and keys are never in the files on GitHub. This stops casual reading, not malware running as you.')),
-      s('Updates and links', p('You have version ' + MCH.version + '.'), p(link('releases')), p(link('readme')), p(link('issues')))];
+      s('Updates and links', p('You have version ' + MCH.version + '.'), p(link('releases')), p(link('versions')), p(link('readme')), p(link('issues')))];
   }
 
   // Finds one section, for the helper's answers.
