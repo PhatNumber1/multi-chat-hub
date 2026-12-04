@@ -2,14 +2,14 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.16.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.17.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.16.0.exe` from the Releases page and follow the steps.
+2. Run `MultiChatHub-Setup-0.17.0.exe` from the Releases page and follow the steps.
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
@@ -94,6 +94,13 @@ Follows, subs, gifts, bits, raids, Channel Points and more from every account, i
 - Follows that come in together are one row. Big alerts glow and can play a sound only you hear.
 - Show it in its own tab, **beside chat**, or in its own OBS dock (**Docks > Multi Chat Hub Activity**). Then alerts stop repeating in chat.
 - Everything is chosen in **Settings > Activity and alerts**: look, what shows per platform, big-alert limits, the Thank message, sound and how long to keep alerts.
+
+### Gift alerts and the TikTok LIVE window
+
+- When someone sends a gift, bits, gifted subs or a Super Chat, a short sound plays (bleep, bloop, coin, chime, bell or pop) and an animation covers the whole dock. Only you see and hear it.
+- Pick from 10 animations, or **Match the gift**, which picks one by the gift's name (a Jet flies across, a Whale splashes, a Lion gets the spotlight). Sending the same gift again counts up (×5) instead of starting over.
+- **TikTok LIVE window** opens your own TikTok LIVE page in a small window, so you see TikTok's real gift animations. It opens by itself when TikTok goes live and closes when the LIVE ends, or only when you press Open now, or never. It uses more computer power while open. Mute its sound once.
+- Both are in **Settings > Activity and alerts**.
 
 ![Activity](docs/activity.png)
 ![Beside chat](docs/beside-chat.png)

@@ -44,7 +44,9 @@
       const g = d.giftDetails || d.gift || {}, n = Number(d.repeatCount || d.comboCount || 1), combo = Number(g.giftType != null ? g.giftType : g.type) === 1;
       if (combo && !Number(d.repeatEnd)) return null; // still counting up
       const name = text(g.giftName || g.name || 'gift'), coins = Number(g.diamondCount || 0) * n;
-      return { id, thing: (n > 1 ? n + ' x ' : '') + name, kind: 'gifts', ...who, text: 'sent ' + (n > 1 ? n + ' x ' : '') + name + (coins ? ' (' + s(coins, 'diamond') + ')' : ''), coins, gifts: n, big: coins >= 100 };
+      const img = g.giftPictureUrl || (g.giftImage && g.giftImage.giftPictureUrl) || [].concat((g.image && (g.image.url || g.image.urlList || g.image.url_list)) || (g.icon && (g.icon.url || g.icon.urlList || g.icon.url_list)) || [])[0] || '';
+      const pic = /^https:\/\/[^\s"<>\\]{8,800}$/.test(String(img)) ? String(img) : '';
+      return { id, thing: (n > 1 ? n + ' x ' : '') + name, kind: 'gifts', ...who, text: 'sent ' + (n > 1 ? n + ' x ' : '') + name + (coins ? ' (' + s(coins, 'diamond') + ')' : ''), coins, gifts: n, pic, big: coins >= 100 };
     }
     if (type === 'WebcastSocialMessage') {
       const t = String((c.displayText && (c.displayText.displayType || c.displayText.key)) || (c.eventDetails && c.eventDetails.displayType) || '');
@@ -148,7 +150,7 @@
     if (last && last.kind === 'joins' && e.kind === 'joins' && last.userId === e.userId && last.acct === a.id) return;
     if (MCH.boxes && e.kind !== 'likes' && e.kind !== 'joins' && !(e.kind === 'subs' && /^(resubscribed|has been a member)/.test(e.text))) MCH.boxes.count(a, e);
     const item = { id: e.id || '', acct: a.id, platform: a.platform, from: label(a), kind: e.kind, who: e.who, login: e.login || '', userId: e.userId || '', text: e.text, note: e.note || '', n: e.n || 0, big: !!e.big, at: now };
-    for (const k of ['bits', 'coins', 'subs', 'gifts', 'viewers', 'cost', 'money', 'moneyText', 'thing']) if (e[k] != null && e[k] !== '') item[k] = e[k];
+    for (const k of ['bits', 'coins', 'subs', 'gifts', 'viewers', 'cost', 'money', 'moneyText', 'thing', 'pic']) if (e[k] != null && e[k] !== '') item[k] = e[k];
     list.unshift(item);
     if (MCH.recap) MCH.recap.onEvent(a, item);
     if (MCH.motion && (['gifts', 'subs', 'raids'].includes(item.kind) || item.big)) MCH.motion.alert();
@@ -159,7 +161,8 @@
     if (view.hidden && !out()) unseen++;
     if (paused) held++;
     if (settings.eventsInChat && !apart()) MCH.app.event(a, item);
-    if (!out() && wantsSound(item)) play();
+    const giftSound = MCH.gifts ? MCH.gifts.onEvent(a, item, isBig(item)) : false; // gifts have their own sound and animation
+    if (!out() && !giftSound && wantsSound(item)) play();
     draw();
   }
   const nameOf = (e) => { const b = boxes().find((x) => x.id === e.acct); return b ? label(b) : e.from || MCH.look.platforms[e.platform] || e.platform; };

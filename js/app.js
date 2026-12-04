@@ -839,7 +839,7 @@
   ];
   // How the Settings home groups the pages.
   const SHELVES = [['Your accounts', ['accounts']], ['How it looks', ['layout', 'look']], ['Chat', ['chat', 'history']], ['While you stream', ['alerts', 'numbers', 'live', 'mod']], ['', ['about']]];
-  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
+  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', 'Gift alerts': 'alerts', 'TikTok LIVE window': 'alerts', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
   function wordFilterSection() {
     const box = el('textarea', { rows: 4, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from every account' }, settings.filterWords);
     box.addEventListener('change', () => { settings.filterWords = box.value; MCH.saveSettings(); renderPanel(); });
@@ -950,6 +950,7 @@
         btn('Delete all recaps', async () => { if (await ask('Delete every stream recap? This cannot be undone.', 'Delete')) { MCH.recap.clearAll(); renderPanel(); } })),
       el('p', { class: 'dim' }, 'A stream counts from when any account goes live until none has been live for 3 minutes. Streams under 5 minutes are skipped. Also in the Activity tab: the chart button.')));
     if (MCH.activity) for (const n of [].concat(MCH.activity.settingsSection())) put('alerts', n);
+    if (MCH.gifts) for (const n of MCH.gifts.sections()) put('alerts', n);
     if (MCH.raid) for (const n of [].concat(MCH.raid.settingsSection())) put(SECTION_GROUP[n.dataset.title] || 'live', n);
     if (MCH.boxes) put('numbers', MCH.boxes.numbersSection());
     if (MCH.live) put('live', MCH.live.settingsSection());

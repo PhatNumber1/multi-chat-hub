@@ -7,6 +7,11 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.17.0:
+
+- **Gift alerts:** a sound and a full-dock animation whenever anyone sends a gift, bits, gifted subs or a Super Chat. 10 animations plus Match the gift, 6 sounds, volume, and which gifts count.
+- **TikTok LIVE window:** opens your TikTok LIVE page so you see TikTok's real gift animations. By itself when you go live, only when you press Open now, or never, to save computer power.
+
 New in 0.16.0:
 
 - **Raid history:** everyone you raided, with viewers sent, their numbers, totals, search, and quick Try these first / Never raid.
