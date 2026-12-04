@@ -104,6 +104,7 @@
       const st = (k) => ({ outputActive: !!this.t[k], outputDuration: this.t[k] ? Date.now() - this.t[k] : 0 });
       switch (type) {
         case 'GetStreamStatus': return st('stream');
+        case 'GetStats': return { activeFps: 60, cpuUsage: 2.5, renderSkippedFrames: this.lagR || 0, outputSkippedFrames: 0 };
         case 'GetRecordStatus': return Object.assign(st('record'), { outputPaused: !!this.paused });
         case 'GetReplayBufferStatus': return st('replay');
         case 'GetVirtualCamStatus': return st('vcam');

@@ -82,7 +82,8 @@
   const COLORS = ['#ffd479', '#fe2c55', '#25f4ee', '#a78bfa', '#86efac', '#fff'];
   const rnd = (a, b) => a + Math.random() * (b - a);
   let parts = [], raf = 0, endAt = 0, t0 = 0, len = 2600, kind = 'burst', now0 = null;
-  const fewer = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1);
+  // Fewer bits while you stream or record, none if OBS was missing frames (MCH.perf in motion.js).
+  const fewer = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 1) * (MCH.perf ? MCH.perf.particles() : 1);
 
   function spawn(k, big) {
     const W = cv.width, H = cv.height, n = (big ? 2 : 1) * fewer(), cx = W / 2, cy = H * 0.42;

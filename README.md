@@ -2,14 +2,14 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.17.1.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.17.2.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.17.1.exe` from the Releases page and follow the steps. Older versions are under [All versions](#all-versions).
+2. Run `MultiChatHub-Setup-0.17.2.exe` from the Releases page and follow the steps. Older versions are under [All versions](#all-versions).
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
@@ -22,6 +22,7 @@ Every version can still be downloaded. Newest first. To go back to an older one,
 
 | Version | Date | What's new | Download |
 |---|---|---|---|
+| 0.17.2 | 2026-12-04 | Effects slow down while live and pause by themselves if OBS misses frames | [MultiChatHub-Setup-0.17.2.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.17.2/MultiChatHub-Setup-0.17.2.exe) |
 | 0.17.1 | 2026-12-04 | Long sound for bigger gifts, sounds per account, Activity platform tabs, 16 new themes | [MultiChatHub-Setup-0.17.1.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.17.1/MultiChatHub-Setup-0.17.1.exe) |
 | 0.17.0 | 2026-12-04 | Gift alerts: a sound and a full-dock animation for every gift | [MultiChatHub-Setup-0.17.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.17.0/MultiChatHub-Setup-0.17.0.exe) |
 | 0.16.0 | 2026-12-04 | Raid history, small red End button on each live account | [MultiChatHub-Setup-0.16.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.16.0/MultiChatHub-Setup-0.16.0.exe) |
@@ -193,6 +194,7 @@ The **palette button** at the top changes the whole dock in one click, even mid-
 - **Theme studio:** every color, a solid or gradient background, corners, spacing, font, name style, box see-through, and effects (frosted glass, glow, chat bubbles, neon borders, scanlines, shaded lines). Start from any theme. The dock changes as you go.
 - **Share codes:** copy a theme as one line starting `MCH-THEME:` and paste one in. It holds only colors and choices.
 - **Moving themes** sit behind the chat and react to gifts, subs and raids. They draw about 30 times a second, stop while the dock is hidden, and can be turned off in **Themes** (the theme stays, without the motion). The Theme studio can add any of the twelve to My theme.
+- **Your FPS comes first:** while OBS streams or records, moving effects draw 15 times a second (Light) instead of 30, or not at all (Still). If OBS starts missing frames, every effect pauses by itself for 3 minutes. The dock reads OBS's own numbers every 5 seconds and shows them in **Themes > Effects and your FPS**.
 - **While live:** pick a theme to switch to when any account goes live, and back when none is.
 
 ## Settings

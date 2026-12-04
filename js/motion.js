@@ -6,6 +6,7 @@
   let kind = '', spec = null, cv = null, g = null, W = 0, H = 0, raf = 0, last = 0, t0 = performance.now();
   let mx = null, my = null, lastMove = 0, sparks = [], flash = 0, pulse = -1, shoot = null, nextShoot = 2000;
   const rnd = (a, b) => a + Math.random() * (b - a);
+  let lastK = '', lastS = null;
   let stars = [], blobs = [], flies = [], bits = [], lanes = [];
   const GLYPHS = '0123456789ABCDEF<>/{}[]=+*#$%&';
 
@@ -211,7 +212,7 @@
   }
   function loop(now) {
     raf = requestAnimationFrame(loop);
-    if (now - last < 32) return;
+    if (now - last < perf.gap()) return;
     last = now;
     draw(now);
   }
@@ -221,7 +222,8 @@
   // Called whenever the theme is applied. k: the theme's moving background, or '' for none.
   function set(k, s) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const want = KINDS.includes(k) && MCH.settings.themeMotion !== false && !reduce ? k : '';
+    lastK = k; lastS = s;
+    const want = KINDS.includes(k) && MCH.settings.themeMotion !== false && !reduce && perf.allowed() ? k : '';
     document.body.classList.toggle('fx-motion', !!want);
     if (!want) { stop(); kind = ''; if (cv) { g.clearRect(0, 0, W, H); cv.hidden = true; } return; }
     layer();
@@ -240,6 +242,41 @@
     const ax = W / 2, ay = H * 0.7;
     for (let i = 0; i < 46; i++) { const a = rnd(0, 6.3), v = rnd(1.5, 5); sparks.push({ x: ax, y: ay, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.5, g: 0.07, life: 1, s: rnd(1.5, 3.4), c: i % 3 ? spec.accent2 : spec.accent }); }
   }
+
+  // Keeps the dock's effects from costing OBS frames. While you stream or record they run lighter (or not at all),
+  // and if OBS starts missing frames they pause by themselves for 3 minutes. OBS's own numbers decide, every 5 seconds.
+  const perf = (() => {
+    let pausedUntil = 0, last = null, info = null, state = '';
+    const busy = () => !!(MCH.live && MCH.live.busy && MCH.live.busy());
+    const mode = () => (busy() ? MCH.settings.fxLive || 'light' : 'full');
+    const paused = () => Date.now() < pausedUntil;
+    const allowed = () => !paused() && mode() !== 'off';
+    const gap = () => (mode() === 'light' ? 66 : 32);
+    const particles = () => (!allowed() ? 0 : mode() === 'light' ? 0.5 : 1); // for gift animations
+    const effectsOn = () => !!lastK || MCH.settings.giftFx === 'all';
+    function refresh() {
+      const now = allowed() + mode();
+      if (now !== state) { state = now; set(lastK, lastS); }
+    }
+    async function check() {
+      let st = null;
+      try { st = MCH.live && MCH.live.stats ? await MCH.live.stats() : null; } catch { st = null; }
+      if (!st) { last = null; info = null; refresh(); return; }
+      const cur = { r: Number(st.renderSkippedFrames) || 0, o: Number(st.outputSkippedFrames) || 0 };
+      const missed = last ? Math.max(0, cur.r - last.r) + Math.max(0, cur.o - last.o) : 0;
+      info = { fps: Math.round(Number(st.activeFps) || 0), cpu: Math.round(Number(st.cpuUsage) || 0), missed, at: Date.now() };
+      last = cur;
+      // A few frames in 5 seconds can be a scene change; more than that while live, and the effects step aside.
+      if (missed > 2 && busy() && effectsOn() && MCH.settings.fxGuard !== false && !paused()) {
+        pausedUntil = Date.now() + 180000;
+        if (MCH.app && MCH.app.toast) MCH.app.toast('Effects paused for 3 minutes: OBS missed ' + missed + ' frames. Your stream comes first.');
+      }
+      refresh();
+    }
+    setInterval(check, 5000);
+    return { allowed, gap, particles, mode, busy, paused, info: () => info, check, pauseFor: (ms) => { pausedUntil = Date.now() + ms; refresh(); }, resume: () => { pausedUntil = 0; refresh(); } };
+  })();
+  MCH.perf = perf;
 
   MCH.motion = { set, alert, KINDS, running: () => !!raf, kind: () => kind };
 })();

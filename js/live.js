@@ -357,9 +357,13 @@
   }
 
   const onAir = () => !!outs && outs.list.some((o) => o.kind === 'stream' && o.active);
+  // Streaming or recording: OBS is making frames that count.
+  const making = () => !!outs && outs.list.some((o) => (o.kind === 'stream' || o.kind === 'record') && o.active);
+  // OBS's own numbers: frames per second, CPU, frames it missed. Nothing about stream settings or keys.
+  const stats = async () => (client && client.state === 'ok' ? client.request('GetStats') : null);
   const state = () => (client ? { state: client.state, note: client.note } : { state: 'off', note: 'Not set up' });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && client && client.state !== 'ok' && !settings.demo) reconnect(true); });
-  MCH.live = { reconnect, start, settingsSection, endSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord, streamingNow, endFor, findOutput, startOutput, outputFor, endOne, label };
+  MCH.live = { busy: making, stats, reconnect, start, settingsSection, endSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord, streamingNow, endFor, findOutput, startOutput, outputFor, endOne, label };
   setInterval(poll, 2000);
   start();
 })();

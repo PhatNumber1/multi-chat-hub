@@ -207,7 +207,23 @@
   function motionRow() {
     const c = el('input', { type: 'checkbox', checked: settings.themeMotion !== false });
     c.addEventListener('change', () => { settings.themeMotion = c.checked; MCH.saveSettings(); MCH.app.applyLook(); });
-    return el('label', { class: 'check' }, c, 'Moving effects in moving themes (Spotlight, Galaxy, Lava Lamp, Synthwave, Fireflies)');
+    return el('label', { class: 'check' }, c, 'Moving effects in moving themes');
+  }
+  // Effects while OBS is streaming or recording, and the automatic pause.
+  function fpsRows() {
+    const save = () => { MCH.saveSettings(); MCH.app.applyLook(); };
+    const d = el('select', { 'aria-label': 'Effects while streaming or recording' }, ...Object.entries({ light: 'Light (15 fps)', full: 'Full (30 fps)', off: 'Still (no motion)' })
+      .map(([v, t]) => el('option', { value: v, selected: (settings.fxLive || 'light') === v }, t)));
+    d.addEventListener('change', () => { settings.fxLive = d.value; save(); });
+    const g = el('input', { type: 'checkbox', checked: settings.fxGuard !== false });
+    g.addEventListener('change', () => { settings.fxGuard = g.checked; MCH.saveSettings(); });
+    const P = MCH.perf, i = P && P.info();
+    const now = !i ? 'Not connected to OBS yet, so the automatic pause waits until it is.'
+      : 'OBS right now: ' + i.fps + ' fps, CPU ' + i.cpu + '%, ' + (i.missed ? i.missed + ' frames missed in the last 5 seconds.' : 'no frames missed.') + (P.paused() ? ' Effects are paused.' : '');
+    return [el('label', { class: 'pickRow' }, el('span', {}, 'While streaming or recording'), d),
+      el('label', { class: 'check' }, g, 'Pause all effects by themselves if OBS starts missing frames'),
+      el('p', { class: 'dim' }, 'Light draws 15 times a second with half the gift bits. Still shows no motion, only the gift card. The dock checks OBS’s own numbers every 5 seconds. If OBS misses frames while you are live or recording, moving backgrounds and gift animations stop for 3 minutes. Effects never show on stream, and they stop whenever the dock is hidden.'),
+      el('p', { class: 'dim' }, now, P && P.paused() ? el('button', { type: 'button', on: { click: () => { P.resume(); MCH.app.renderPanel(); } } }, 'Turn back on now') : '')];
   }
   function cards() {
     return el('div', { class: 'thCards' }, ...IDS.map((id) => {
@@ -222,8 +238,9 @@
   function section() {
     return MCH.app.section('Themes',
       el('p', { class: 'dim' }, 'Click one and the whole dock changes. Classic uses your own colors below. The palette button at the top switches too, without opening Settings.'),
-      cards(), liveRow(), motionRow(),
+      cards(), liveRow(),
       el('p', { class: 'dim' }, 'Switches when any account goes live, and back when none is.'),
+      el('h4', {}, 'Effects and your FPS'), motionRow(), ...fpsRows(),
       el('div', { class: 'row left' }, el('button', { type: 'button', class: 'primary', on: { click: openStudio } }, 'Open Theme studio')));
   }
 

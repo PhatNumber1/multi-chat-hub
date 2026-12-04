@@ -7,6 +7,11 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.17.2:
+
+- **Effects never cost you frames:** while OBS streams or records, moving themes draw 15 times a second instead of 30 and gift animations use half the bits (or pick Full or Still). If OBS starts missing frames, all effects pause by themselves for 3 minutes. The dock reads OBS's own frame numbers every 5 seconds. Settings > Colors and text > Themes > Effects and your FPS.
+- The Activity Sound settings point to where gift sounds are.
+
 New in 0.17.1:
 
 - **Gift alerts for each account:** give each account its own animation and sound, or turn either off for that account.
