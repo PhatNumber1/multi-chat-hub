@@ -24,7 +24,9 @@ function setup(o = {}) {
     startRaid: async (to) => { w.raided = to; if (w.raidError) throw Object.assign(new Error('no'), w.raidError); },
     cancelRaid: async () => { w.cancelled = true; if (w.cancelError) throw Object.assign(new Error('no'), w.cancelError); },
   };
-  w.r = new Raid({ api, me: 'me', obs: { isStreaming: async () => w.streaming, stop: async () => { w.stops++; if (w.stopError) throw new Error(w.stopError); } }, lineReady: () => w.line, history: () => w.saved, save: (h) => { w.saved = h; }, now: () => w.time, rng: () => 0, pauseMs: 1 });
+  Object.assign(api, o.api || {});
+  w.prefs = o.prefs || {};
+  w.r = new Raid({ prefs: () => w.prefs, api, me: 'me', obs: { isStreaming: async () => w.streaming, stop: async () => { w.stops++; if (w.stopError) throw new Error(w.stopError); } }, lineReady: () => w.line, history: () => w.saved, save: (h) => { w.saved = h; }, now: () => w.time, rng: () => 0, pauseMs: 1 });
   w.fire = async (ms) => { for (const [id, t] of [...ctx.timers]) if (t.ms === ms) { ctx.timers.delete(id); t.fn(); } await new Promise((r) => setImmediate(r)); };
   w.news = (to) => w.r.onRaid({ from_broadcaster_user_id: 'me', to_broadcaster_user_id: to, to_broadcaster_user_name: to.toUpperCase() });
   return w;
@@ -216,4 +218,66 @@ test('a go-live request works once, only when fresh, and only when well formed',
   assert.equal(accept(ok, 1000000 + 601000, ''), null);
   assert.equal(accept(ok, 1000000 - 120000, ''), null);
   for (const bad of [null, {}, 'x', { ...ok, id: 'nope' }, { ...ok, output: '' }, { ...ok, output: 5 }, { ...ok, at: 'now' }]) assert.equal(accept(bad, 1000000, ''), null);
+});
+
+test('your settings: viewer range, followers, never list, mature and language', async () => {
+  const live = [ch('small', 4), ch('mid', 40), ch('mature', 50, { is_mature: true }), ch('big', 900), ch('es', 60, { language: 'es' }), ch('hated', 45)];
+  const follows = { mid: 100, mature: 5000, es: 5000, hated: 5000 };
+  const w = setup({ live, api: { followers: async (id) => follows[id] ?? 0, user: async (id) => ({ profile_image_url: 'https://static-cdn.jtvnw.net/' + id }) },
+    prefs: { viewers: 'range', vMin: 30, vMax: 100, fMin: 1000, mature: true, language: 'mine', never: ['hated'], category: 'mine' } });
+  await w.r.find();
+  assert.equal(w.r.state, 'nobody'); // mid has too few followers, the rest are excluded
+  w.prefs.language = 'any';
+  w.r.candidates = null;
+  await w.r.find();
+  assert.equal(w.r.state, 'confirm');
+  assert.equal(w.r.info.target.user_id, 'es');
+  assert.equal(w.r.info.target.followers, 5000);
+  assert.equal(w.r.info.target.picture, 'https://static-cdn.jtvnw.net/es');
+});
+
+test('your settings: try these first, and closest to your size', async () => {
+  const live = [ch('a', 21), ch('b', 26), ch('fav', 300)];
+  const w = setup({ live, api: { byLogins: async (l) => live.filter((s) => l.includes(s.user_login)) }, prefs: { first: ['fav'] } });
+  await w.r.find();
+  assert.equal(w.r.info.target.user_id, 'fav');
+  assert.match(w.r.info.note, /Try these first/);
+  const v = setup({ live: [ch('b', 29), ch('a', 21)], prefs: { pick: 'closest' } });
+  v.r.rng = () => 0.99;
+  await v.r.find();
+  assert.equal(v.r.info.target.user_id, 'a');
+});
+
+test('your settings: a goodbye countdown, and how soon the stream ends', async () => {
+  const w = setup({ prefs: { before: 10, endAfter: 0 } });
+  await w.r.find();
+  await w.r.go('a');
+  assert.equal(w.r.state, 'waiting');
+  assert.equal(w.raided, undefined);
+  await w.r.cancel();
+  assert.equal(w.r.state, 'idle');
+  assert.equal(w.raided, undefined);
+  await w.r.find();
+  await w.r.go('a');
+  await w.fire(10000);
+  assert.equal(w.raided, 'a');
+  assert.equal(w.r.state, 'countdown');
+  w.news('a');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(w.stops, 1);
+  const u = setup({ prefs: { before: 30 } });
+  await u.r.find();
+  await u.r.go('a');
+  await u.r.startNow();
+  assert.equal(u.raided, 'a');
+});
+
+test('your settings: a channel raided in the last days is skipped', async () => {
+  const w = setup({ live: [ch('a', 22), ch('b', 23)], prefs: { repeatDays: 7 } });
+  w.saved = [{ id: 'a', at: w.time - 86400000, result: 'confirmed' }, { id: 'b', at: w.time - 2 * 86400000, result: 'confirmed' }];
+  await w.r.find();
+  assert.equal(w.r.state, 'nobody');
+  w.prefs.repeatDays = 0;
+  await w.r.find();
+  assert.equal(w.r.info.target.user_id, 'a'); // only the last raid (b) is skipped
 });

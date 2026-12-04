@@ -2,14 +2,14 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.14.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.15.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.14.0.exe` from the Releases page and follow the steps.
+2. Run `MultiChatHub-Setup-0.15.0.exe` from the Releases page and follow the steps.
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
@@ -63,6 +63,7 @@ To try the dock without signing in, turn on **Demo chat** in **Settings > Help a
 
 ## Chat
 
+- **Profile pictures** before each name. YouTube and TikTok send them with each message; Twitch's are looked up once per person. Kick sends none, so Kick names show their first letter. Small or large, or off, in **Settings > Layout > Show / hide**.
 - It looks like Twitch's own chat: real Twitch and Kick badges, times like 1:04, "Replying to @name", your own name highlighted.
 - New messages can come in at the bottom (like Twitch) or at the top: **Settings > Chat > Chat direction**.
 - The **pinned message** shows at the top. Point at a Twitch message and click the pin to pin it for 30 seconds to 30 minutes, until the stream ends, or kept pinned until you unpin it.
@@ -111,7 +112,10 @@ The **Actions** tab is every Twitch action the dock can do, in Twitch's colors: 
 
 The Go Live button controls OBS itself: its stream, recording, replay buffer and virtual camera, plus every output in Aitum Stream Suite. **The installer connects it by itself**, with no password to copy. If OBS refuses the connection or restarts, the dock tries the installer's saved connection again, and **Reconnect** puts OBS and every account back in one click.
 
-- **Raid Random** finds a live channel like yours, you approve it, and your stream ends once Twitch confirms the raid.
+- **Raid Random** finds a live channel like yours, you approve it, and your stream ends once Twitch confirms the raid. You see their picture, viewers, followers, category, language, time live and stream title, and their name opens their Twitch page.
+- **Raid Random settings** (Settings > Go Live, Raid and Ads > Raid Random): a viewer range or close to yours, a follower range, category and language (only yours, yours first, or any), how long they have been live, skip mature streams, don't repeat a raid for 7 or 30 days, random or closest to your size, a **Try these first** list and a **Never raid** list.
+- **Raid speed:** a goodbye countdown before the raid starts (up to 1 minute), a **Raid Now on Twitch** button, and how soon your stream ends after the raid. Twitch holds every raid for up to 90 seconds and lets no app skip that; the button opens your Twitch chat, where Twitch's own Raid Now sends it at once.
+- **Today's numbers** under your accounts are chosen in Settings > Numbers.
 - **Ads** (Settings > Go Live, Raid and Ads): a length slider for ads you run yourself, your next automatic ad with snoozes left, and Snooze. Twitch's own ad schedule is changed in its Creator Dashboard.
 - **TikTok Go Live** in your Start menu puts a new TikTok stream key into Aitum Stream Suite and goes live.
 

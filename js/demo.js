@@ -72,7 +72,7 @@
     async findUser(login) { return { id: '99', display_name: login }; }
     // Made-up channels for trying Raid Random. Nothing reaches Twitch.
     raidApi(news) {
-      const mk = (i, n) => ({ user_id: 'd' + i, user_login: n.toLowerCase(), user_name: n, viewer_count: 30 + i * 7, game_id: 'g', game_name: 'Just Chatting', language: 'en', type: 'live' });
+      const mk = (i, n) => ({ user_id: 'd' + i, user_login: n.toLowerCase(), user_name: n, viewer_count: 30 + i * 7, game_id: 'g', game_name: 'Just Chatting', language: 'en', type: 'live', title: ['cozy chats and coffee', 'late night games, come hang out', 'speedruns until I win', 'drawing your ideas live'][i], started_at: new Date(Date.now() - (40 + i * 35) * 60000).toISOString(), is_mature: i === 2 });
       const all = ['CozyPixel', 'LateNightLou', 'SpeedySam', 'ArtByAda'].map((n, i) => mk(i, n));
       let t = null;
       return {
@@ -80,6 +80,9 @@
         liveStreams: async () => ({ data: all, cursor: null }), topGames: async () => ({ data: [], cursor: null }),
         startRaid: async (to) => { const c = all.find((s) => s.user_id === to); t = setTimeout(() => news({ from_broadcaster_user_id: 'me', to_broadcaster_user_id: to, to_broadcaster_user_name: c.user_name }), 6000); },
         cancelRaid: async () => clearTimeout(t),
+        followers: async (id) => [820, 2140, 15400, 460][Number(String(id).slice(1))] || null,
+        user: async () => null,
+        byLogins: async (logins) => all.filter((s) => logins.includes(s.user_login)),
       };
     }
     async searchCategories(q) { return ['Just Chatting', 'Grand Theft Auto V', 'Minecraft', 'Fortnite'].filter((n) => n.toLowerCase().includes(q.toLowerCase())).map((name, i) => ({ id: String(i + 1), name })); }

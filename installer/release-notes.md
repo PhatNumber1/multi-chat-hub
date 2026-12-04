@@ -7,6 +7,13 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.15.0:
+
+- **Profile pictures in chat**, small or large, or off in Show / hide. Kick names show a first letter, since Kick sends no pictures.
+- **Raid Random links to the channel:** their picture, numbers and stream title, and their name opens their Twitch page.
+- **Raid Random settings:** viewer and follower ranges, category, language, time live, mature streams, repeat days, a Try these first list and a Never raid list.
+- **Raid speed:** a goodbye countdown, a Raid Now on Twitch button, and how soon your stream ends.
+
 New in 0.14.0:
 
 - **Five moving themes:** Spotlight, Galaxy, Lava Lamp, Synthwave and Fireflies. They follow your mouse and react to gifts, subs and raids.

@@ -1096,3 +1096,38 @@ body.th-light :is(#status.live, .tkTag, .bxTag) { background: #fde2e2; color: #b
 body.fx-motion { background: var(--bg); }
 body.fx-motion #top, body.fx-motion #send, body.fx-motion #tabs { background: transparent; }
 @media (prefers-reduced-motion: reduce) { #fxLayer { display: none; } }
+
+/* profile pictures in chat */
+.line .av { display: inline-block; width: 18px; height: 18px; margin-right: 5px; border-radius: 50%; vertical-align: -4px; object-fit: cover; background: var(--plain); }
+.line .av.letter { display: inline-grid; place-items: center; color: var(--hi); font: 700 10px/1 "Segoe UI", sans-serif; }
+body.av-big .line .av { width: 26px; height: 26px; vertical-align: -8px; }
+body.av-big .line .av.letter { font-size: 12px; }
+.no-avatars .line .av { display: none; }
+
+/* Raid Random: who it found, linked to their Twitch page */
+.raidWho { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 2px 0 6px; text-align: left; }
+.raidPic { flex: none; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--plain); }
+.raidPic.letter { display: grid; place-items: center; color: var(--hi); font-weight: 700; font-size: 13px; background: var(--sel2); }
+.raidWho.big .raidPic { width: 46px; height: 46px; font-size: 19px; }
+.raidPicLink { display: block; border-radius: 50%; text-decoration: none; }
+.raidWhoText { min-width: 0; }
+#raid a.raidName { display: inline-flex; align-items: center; gap: 4px; color: var(--hi); text-decoration: none; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+#raid .raidWho.big a.raidName { font-size: 18px; }
+#raid a.raidName:hover { text-decoration: underline; }
+#raid a.raidName .ico, #raid .wide .ico { width: 14px; height: 14px; vertical-align: -2px; }
+#raid .primary .ico { stroke: currentColor; }
+.raidLogin { font-size: 12px; }
+#raid .raidTitle { font-style: italic; color: var(--text2); font-size: 13px; }
+.raidFacts { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 1px 12px; margin: 0 auto 6px; font-size: 13px; text-align: left; }
+.raidFacts span { color: var(--dim); }
+.raidFacts b { font-weight: 600; font-variant-numeric: tabular-nums; }
+#raid .raidHint { font-size: 12px; margin-top: 2px; }
+.raidRange { display: flex; align-items: center; gap: 6px; }
+.raidRange input { flex: 1; min-width: 0; }
+.raidChips { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
+.raidChip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 12px; background: var(--plain); font-size: 13px; }
+.raidChip button.link { padding: 0 5px; text-decoration: none; color: var(--dim); }
+.raidAdd { display: flex; gap: 6px; }
+.raidAdd input { flex: 1; min-width: 0; }
+.raidSum { padding: 8px 10px; border-radius: var(--r); background: var(--box2); font-size: 13px; }
+.raidSum b { color: var(--hi); font-weight: 600; }

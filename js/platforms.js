@@ -194,7 +194,7 @@
     if (a.isChatOwner) roles.push('broadcaster');
     if (a.isChatModerator) roles.push('moderator');
     const name = String(a.displayName || '?');
-    return { id: x.id, at: s.publishedAt, userId: a.channelId, login: name.replace(/^@/, '').toLowerCase(), name: name.replace(/^@/, ''), roles, parts: [{ text: String(s.displayMessage || '') }] };
+    return { id: x.id, at: s.publishedAt, userId: a.channelId, login: name.replace(/^@/, '').toLowerCase(), name: name.replace(/^@/, ''), avatar: String(a.profileImageUrl || ''), roles, parts: [{ text: String(s.displayMessage || '') }] };
   }
   class YouTubeAccount extends Base {
     constructor(cfg, emit, key) { super(cfg, emit); this.key = key; this.target = youtubeTarget(cfg.channel); this.readOnly = 'YouTube is read-only in this dock'; }
@@ -320,7 +320,8 @@
     if (who.isAnchor) roles.push('broadcaster');
     if (who.isModeratorOfAnchor) roles.push('moderator');
     const c = d.common || d.event || {}, t = Number(c.createTime || 0);
-    return { id: String(c.msgId || ''), at: t > 1e12 ? t : Date.now(), userId: String(u.userId || u.id || login), login: login.toLowerCase(), name: String(u.nickname || login || '?'), roles, parts: [{ text: String(d.comment || d.content || '') }] };
+    const pic = u.profilePictureUrl || (u.profilePicture && [].concat(u.profilePicture.urls || u.profilePicture.url || u.profilePicture.urlList || [])[0]) || '';
+    return { id: String(c.msgId || ''), at: t > 1e12 ? t : Date.now(), userId: String(u.userId || u.id || login), login: login.toLowerCase(), name: String(u.nickname || login || '?'), avatar: String(pic || ''), roles, parts: [{ text: String(d.comment || d.content || '') }] };
   }
   const tiktokViewers = (d) => { const n = Number(d.viewerCount != null ? d.viewerCount : d.total); return Number.isFinite(n) ? n : null; };
   // Followers and likes of a TikTok profile, or null when the answer is not one.

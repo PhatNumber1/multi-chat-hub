@@ -258,7 +258,7 @@
     const isMod = m.roles.includes('moderator') || m.roles.includes('lead_moderator');
     const row = el('div', { class: 'line' + (m.filtered ? ' filtered' : '') + (m.event ? ' event' : '') + (isMod ? ' isMod' : '') + (m.removed ? ' removed' : '') },
       m.replyTo ? el('div', { class: 'reply' }, MCH.icon('bubble'), 'Replying to ', mention('@' + m.replyTo.name), ': ' + m.replyTo.text) : null,
-      el('time', { title: MCH.time12(m.at) }, MCH.timeChat(m.at) + ' '), logo(m.account.platform), badges(m),
+      el('time', { title: MCH.time12(m.at) }, MCH.timeChat(m.at) + ' '), logo(m.account.platform), avatar(m), badges(m),
       m.event ? MCH.icon(m.event) : '', name, el('span', { class: 'colon' }, m.event ? ' ' : ': '), body);
     if (m.id && typeof m.account.say === 'function' && !m.account.readOnly) {
       const r = el('button', { type: 'button', class: 'replyBtn', title: 'Reply to ' + m.name, 'aria-label': 'Reply to ' + m.name, tabIndex: -1, on: { click: (e) => { e.stopPropagation(); MCH.send.reply(m); } } }, MCH.icon('reply'));
@@ -271,6 +271,57 @@
     name.addEventListener('click', (e) => { e.stopPropagation(); closeMenu(); MCH.card.open(m); });
     row.addEventListener('contextmenu', (e) => { e.preventDefault(); openMenu(m, e.clientX, e.clientY); });
     return row;
+  }
+
+  /* ---------- profile pictures ---------- */
+  // YouTube and TikTok send a picture with each message. Twitch's are looked up, up to 100 people at a time,
+  // and kept for this session. Kick sends none, so Kick names get their first letter.
+  const pics = new Map(), picWant = new Map();
+  let picTimer = null;
+  const TWITCH_PIC = /^https:\/\/static-cdn\.jtvnw\.net\/[^\s"<>\\]+$/, ANY_PIC = /^https:\/\/[^\s"<>\\]{8,600}$/;
+  function picOf(m) {
+    if (m.avatar && ANY_PIC.test(m.avatar)) return m.avatar;
+    const a = m.account;
+    if (a.platform !== 'twitch' || !m.userId || a.demo || !a.user || typeof a.api !== 'function') return '';
+    const k = 'twitch:' + m.userId;
+    if (pics.has(k)) return pics.get(k) || '';
+    if (settings.show.avatars !== false) {
+      if (!picWant.has(a)) picWant.set(a, new Set());
+      picWant.get(a).add(m.userId);
+      if (!picTimer) picTimer = setTimeout(lookUpPics, 400);
+    }
+    return '';
+  }
+  async function lookUpPics() {
+    picTimer = null;
+    const jobs = [...picWant.entries()];
+    picWant.clear();
+    for (const [a, ids] of jobs) {
+      const list = [...ids].filter((id) => !pics.has('twitch:' + id));
+      for (let i = 0; i < list.length; i += 100) {
+        const part = list.slice(i, i + 100);
+        for (const id of part) pics.set('twitch:' + id, ''); // asked once, even if Twitch does not answer
+        try {
+          const r = await a.api('GET', '/users?' + part.map((id) => 'id=' + encodeURIComponent(id)).join('&'));
+          for (const u of r.data || []) if (TWITCH_PIC.test(u.profile_image_url || '')) pics.set('twitch:' + u.id, u.profile_image_url.replace('-300x300.', '-70x70.'));
+        } catch { /* letters stay */ }
+        const got = new Set(part.filter((id) => pics.get('twitch:' + id)));
+        if (!got.size) continue;
+        for (const row of document.querySelectorAll('#chat .line, #results .line')) {
+          if (row.msg && row.msg.account === a && got.has(row.msg.userId)) { const old = row.querySelector('.av'); if (old) old.replaceWith(avatar(row.msg)); }
+        }
+      }
+    }
+  }
+  function letterPic(m) {
+    const s = el('span', { class: 'av letter', 'aria-hidden': 'true' }, (String(m.name || '?').trim().match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase());
+    s.style.background = 'color-mix(in srgb, ' + nameColor(m) + ' 38%, var(--plain))';
+    return s;
+  }
+  function avatar(m) {
+    const url = picOf(m);
+    if (!url) return letterPic(m);
+    return el('img', { class: 'av', alt: '', loading: 'lazy', src: url, on: { error: (e) => e.target.replaceWith(letterPic(m)) } });
   }
 
   // The text of a message: emotes, mentions, cheers and links.
@@ -788,7 +839,7 @@
   ];
   // How the Settings home groups the pages.
   const SHELVES = [['Your accounts', ['accounts']], ['How it looks', ['layout', 'look']], ['Chat', ['chat', 'history']], ['While you stream', ['alerts', 'numbers', 'live', 'mod']], ['', ['about']]];
-  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
+  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
   function wordFilterSection() {
     const box = el('textarea', { rows: 4, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from every account' }, settings.filterWords);
     box.addEventListener('change', () => { settings.filterWords = box.value; MCH.saveSettings(); renderPanel(); });
@@ -899,7 +950,7 @@
         btn('Delete all recaps', async () => { if (await ask('Delete every stream recap? This cannot be undone.', 'Delete')) { MCH.recap.clearAll(); renderPanel(); } })),
       el('p', { class: 'dim' }, 'A stream counts from when any account goes live until none has been live for 3 minutes. Streams under 5 minutes are skipped. Also in the Activity tab: the chart button.')));
     if (MCH.activity) for (const n of [].concat(MCH.activity.settingsSection())) put('alerts', n);
-    if (MCH.raid) put('live', MCH.raid.settingsSection());
+    if (MCH.raid) for (const n of [].concat(MCH.raid.settingsSection())) put(SECTION_GROUP[n.dataset.title] || 'live', n);
     if (MCH.boxes) put('numbers', MCH.boxes.numbersSection());
     if (MCH.live) put('live', MCH.live.settingsSection());
     put('live', adsSection());
@@ -987,7 +1038,7 @@
 
   /* ---------- look and clean mode ---------- */
 
-  const SHOW = { viewers: 'Viewer counts', total: 'All accounts together', live: 'Go Live buttons', today: 'Numbers under each account', send: 'Text bar', raid: 'Raid Random button', labels: 'Account names', timestamps: 'Timestamps', logos: 'Platform logos', badges: 'Badges', pins: 'Pinned messages', emotes: 'Emotes as pictures', replies: 'Reply previews', modHighlight: 'Highlight mods' };
+  const SHOW = { viewers: 'Viewer counts', total: 'All accounts together', live: 'Go Live buttons', today: 'Numbers under each account', send: 'Text bar', raid: 'Raid Random button', labels: 'Account names', timestamps: 'Timestamps', logos: 'Platform logos', badges: 'Badges', pins: 'Pinned messages', emotes: 'Emotes as pictures', replies: 'Reply previews', modHighlight: 'Highlight mods', avatars: 'Profile pictures' };
   const CLEAN = { accounts: 'Accounts and viewer counts', total: 'All accounts together', search: 'Search button', live: 'Go Live buttons', today: 'Today’s numbers', send: 'Text bar', raid: 'Raid Random button', mod: 'Moderator button', gear: 'Settings gear', timestamps: 'Timestamps', logos: 'Platform logos', badges: 'Badges', pins: 'Pinned messages', activity: 'Activity beside chat', replies: 'Reply previews' };
   const PRESETS = { Twitch: '#18181b', Black: '#000000', White: '#ffffff', 'Dark gray': '#1f2126' };
   const openSections = new Set();
@@ -997,6 +1048,7 @@
     const vis = MCH.look.visible(settings), c = MCH.look.resolved(cols()), root = document.documentElement.style;
     for (const [k, on] of Object.entries(vis)) document.body.classList.toggle('no-' + k, !on);
     document.body.classList.toggle('clean', settings.clean);
+    document.body.classList.toggle('av-big', settings.avatarSize === 'big');
     document.body.classList.toggle('statsMode', settings.clean && settings.statsMode);
     for (const k of ['bg', 'text', 'time', 'mod']) root.setProperty('--chat-' + k, c[k]);
     for (const k of ['viewers', 'total']) root.setProperty('--stat-' + k, theme ? theme.num : MCH.look.statColor(settings.colors, k));
@@ -1043,6 +1095,12 @@
     const d = el('details', { class: 'sect', open: openSections.has(title), 'data-title': title }, el('summary', {}, title), ...kids);
     d.addEventListener('toggle', () => { if (d.open) openSections.add(title); else openSections.delete(title); });
     return d;
+  }
+  // Small or large profile pictures in chat.
+  function picSize() {
+    const s = el('select', { 'aria-label': 'Profile picture size' }, el('option', { value: 'small', selected: settings.avatarSize !== 'big' }, 'Small'), el('option', { value: 'big', selected: settings.avatarSize === 'big' }, 'Large'));
+    s.addEventListener('change', () => { settings.avatarSize = s.value; MCH.saveSettings(); applyLook(); });
+    return el('label', {}, 'Profile picture size', s);
   }
   function toggles(labels, group) {
     return Object.entries(labels).map(([k, label]) => {
@@ -1114,7 +1172,7 @@
         refreshLook();
       })));
     return [
-      section('Show / hide', ...toggles(SHOW, 'show')),
+      section('Show / hide', ...toggles(SHOW, 'show'), picSize()),
       section('Colors',
         MCH.themes && settings.theme !== 'classic' ? el('p', { class: 'warn' }, 'A theme is on, so these colors are not used. They are your Classic colors. ', el('button', { type: 'button', class: 'link', on: { click: () => MCH.themes.use('classic') } }, 'Switch to Classic')) : '',
         color('Chat background', c, 'bg'),
