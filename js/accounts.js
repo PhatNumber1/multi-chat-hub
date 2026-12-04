@@ -343,6 +343,33 @@
     toast('Account removed');
   }
 
+  /* ---------- from the installer ---------- */
+
+  // Adds the accounts typed into the installer, once. Returns true when any were added.
+  async function importSaved() {
+    const got = MCH.auto && await MCH.auto.accounts();
+    if (!got) return false;
+    settings.acctAuto = got.id; // used up now, even if some were already here
+    const have = (p, ch) => settings.accounts.some((c) => c.platform === p && c.channel.toLowerCase() === ch.toLowerCase());
+    let n = 0;
+    for (const t of got.twitch) {
+      if (t.name && have('twitch', t.name)) continue;
+      const c = MCH.look.oneAccount({ id: newId(), platform: 'twitch', channel: t.name });
+      await MCH.secrets.set(secretOf(c), { clientId: t.clientId, access: t.access, refresh: t.refresh });
+      settings.accounts.push(c); n++;
+    }
+    for (const p of ['tiktok', 'kick', 'youtube']) {
+      const ch = got[p] && clean(p, got[p]);
+      const key = got[p + 'Key'];
+      if (key && INFO[p].kind === 'key') await MCH.secrets.set(keyName(p), key);
+      if (!ch || have(p, ch)) continue;
+      settings.accounts.push(MCH.look.oneAccount({ id: newId(), platform: p, channel: ch })); n++;
+    }
+    save();
+    if (n) toast(n === 1 ? 'Added the account from setup' : 'Added ' + n + ' accounts from setup');
+    return n > 0;
+  }
+
   /* ---------- for the helper ---------- */
 
   const hasKey = async (p) => !!await MCH.secrets.get(keyName(p));
@@ -392,7 +419,7 @@
     if (a.platform === 'twitch' && a.user && cfgOf(a).channel !== a.name && find(a.id)) { find(a.id).channel = a.name; save(); }
   }
 
-  MCH.accounts = { add, open, setChat, list, changed, cancel, sync, connectAll, lost, hasKey, quickAdd, setOn, reconnect, reconnectDown, removeById };
+  MCH.accounts = { importSaved, add, open, setChat, list, changed, cancel, sync, connectAll, lost, hasKey, quickAdd, setOn, reconnect, reconnectDown, removeById };
   applyLook();
   boot();
 })();

@@ -368,8 +368,7 @@
     view.replaceChildren(el('div', { class: 'actHead' }, ...kids), feed);
     feed.scrollTop = stick ? feed.scrollHeight : at;
     // Short on room: a slimmer top, so the list keeps most of the space.
-    view.classList.toggle('tight', view.clientHeight < 560);
-    view.classList.toggle('tighter', view.clientHeight < 380);
+    snug();
     if (focus) { const b = [...view.querySelectorAll('button, input, select')].find((x) => (x.getAttribute('aria-label') || x.textContent) === focus); if (b && b.className !== 'actFind') b.focus(); }
   }
   async function clearAll() {
@@ -443,6 +442,12 @@
   list = read();
   MCH.activity = { add, draw, reset, settingsSection, KINDS, sync, play, isBig, supporters, seen: () => draw(true) };
   setInterval(() => { if (!view.hidden) draw(); }, 5000);
-  new ResizeObserver(() => { view.classList.toggle('tight', view.clientHeight < 560); view.classList.toggle('tighter', view.clientHeight < 380); }).observe(view);
+  // Slimmer top when short on room, with a little give so it does not flip back and forth.
+  function snug() {
+    const h = view.clientHeight, has = (c) => view.classList.contains(c);
+    view.classList.toggle('tight', has('tight') ? h < 580 : h < 540);
+    view.classList.toggle('tighter', has('tighter') ? h < 400 : h < 360);
+  }
+  new ResizeObserver(snug).observe(view);
   draw();
 })();

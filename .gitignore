@@ -3,3 +3,5 @@ dist/
 /golive.js
 *.bak
 mockups/
+/accounts.js
+/reset.js

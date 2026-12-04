@@ -7,6 +7,16 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.18.0:
+
+- **New setup:** a progress bar while it installs. First time setup then shows **Your accounts**: sign in to Twitch with a code at twitch.tv/activate (no password in the installer), and type your TikTok, Kick and YouTube names and keys. Open OBS and they are already there. Each one can be skipped. Updates just show the bar and finish, keeping every account.
+- **Three choices when it opens:** First time setup (install plus help signing in), Update (just the bar, everything kept) and Uninstall.
+- **Uninstall removes everything:** the files, both docks, and the dock's saved sign-ins, keys and chat history. Twitch and your other docks stay signed in.
+- **How to get the key** guides with the links for the TikTok key (Euler Stream) and the YouTube key (Google Cloud), plus where to find your YouTube @handle.
+- Accounts from setup are saved locked on this PC and added once, the first time the dock opens.
+- **The dock no longer shifts by itself.** It used to re-pick its size whenever a number or status refreshed, which made everything jump for a split second. Now it only re-picks when you resize the dock. Digits keep the same width, scrollbars keep their room, and the edges where the layout switches have a little give.
+- **Size and layout settings** (Colors and text): a **Dock size** slider (60% to 150%) that stays exactly where you put it, an Activity size slider, and Chat and Activity side by side, stacked, or by the dock's shape.
+
 New in 0.17.2:
 
 - **Effects never cost you frames:** while OBS streams or records, moving themes draw 15 times a second instead of 30 and gift animations use half the bits (or pick Full or Still). If OBS starts missing frames, all effects pause by themselves for 3 minutes. The dock reads OBS's own frame numbers every 5 seconds. Settings > Colors and text > Themes > Effects and your FPS.

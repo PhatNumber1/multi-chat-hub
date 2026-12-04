@@ -1233,3 +1233,8 @@ a.rhName:hover { text-decoration: underline; }
 .gfAmounts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .gfAmounts label { margin: 4px 0 0; min-width: 0; }
 .gfAmounts input { width: 100%; }
+
+/* Nothing shifts on its own: digits all the same width, and room kept for scrollbars so they never push things over. */
+body { font-variant-numeric: tabular-nums; }
+#chat, #activity, .actFeed, #panel, .thList { scrollbar-gutter: stable; }
+.av { flex: none; }

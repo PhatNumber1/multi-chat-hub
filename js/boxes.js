@@ -1,12 +1,16 @@
 (function () {
   'use strict';
   // Account boxes: balanced rows, so a lone box never leaves a hole beside it (4 boxes: 2 and 2, not 3 and 1).
+  let lastMost = 0;
   const fit = new ResizeObserver((es) => {
     for (const { target: box } of es) {
       const n = box.children.length;
       if (!n) continue;
       const min = parseFloat(getComputedStyle(box).getPropertyValue('--bxMin')) || 270;
-      const most = Math.max(1, Math.min(n, Math.floor((box.clientWidth + 6) / (min + 6))));
+      // More per row only with 12px to spare, so a box never flips back and forth at the edge.
+      const fitsIn = (slack) => Math.max(1, Math.min(n, Math.floor((box.clientWidth + 6 - slack) / (min + 6))));
+      const most = fitsIn(0) > lastMost ? fitsIn(12) : fitsIn(0);
+      lastMost = most;
       // even: rows of the same size. fill: as many as fit, and the last row stretches to the edge.
       box.style.setProperty('--cols', String(MCH.settings.boxFit === 'fill' ? most : Math.ceil(n / Math.ceil(n / most))));
     }

@@ -2,17 +2,17 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.17.2.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.18.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.17.2.exe` from the Releases page and follow the steps. Older versions are under [All versions](#all-versions).
+2. Run `MultiChatHub-Setup-0.18.0.exe` from the Releases page and pick **First time setup**. A bar shows the install, then **Your accounts** lets you sign in to Twitch with a code and type your TikTok, Kick and YouTube names (and keys, with a How to get the key guide for each), so the dock is ready the first time OBS opens. Every account can be skipped. Older versions are under [All versions](#all-versions).
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
-The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
+The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again and pick **Update** (just a progress bar, everything kept) or **Uninstall** (removes everything: the files, both docks, and the dock's saved sign-ins, keys and chat history; your other docks are not touched). It is not signed yet, so Windows may show a warning.
 
 After updating from 0.9.0 or older, sign out of Twitch in the dock and in again once, so Twitch allows the new features (emotes, hype trains, ads and charity).
 
@@ -22,6 +22,7 @@ Every version can still be downloaded. Newest first. To go back to an older one,
 
 | Version | Date | What's new | Download |
 |---|---|---|---|
+| 0.18.0 | 2026-12-04 | New setup: install bar and sign in to every account during setup; the dock no longer shifts by itself; Dock size slider | [MultiChatHub-Setup-0.18.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.18.0/MultiChatHub-Setup-0.18.0.exe) |
 | 0.17.2 | 2026-12-04 | Effects slow down while live and pause by themselves if OBS misses frames | [MultiChatHub-Setup-0.17.2.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.17.2/MultiChatHub-Setup-0.17.2.exe) |
 | 0.17.1 | 2026-12-04 | Long sound for bigger gifts, sounds per account, Activity platform tabs, 16 new themes | [MultiChatHub-Setup-0.17.1.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.17.1/MultiChatHub-Setup-0.17.1.exe) |
 | 0.17.0 | 2026-12-04 | Gift alerts: a sound and a full-dock animation for every gift | [MultiChatHub-Setup-0.17.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.17.0/MultiChatHub-Setup-0.17.0.exe) |
@@ -201,6 +202,8 @@ The **palette button** at the top changes the whole dock in one click, even mid-
 
 Ten pages in four groups, with a search box: **Your accounts**; **How it looks** (Layout and tabs, Colors and text); **Chat** (Chat, History and recaps); **While you stream** (Activity and alerts, Numbers, Go Live Raid and Ads, Moderation); and Help. Each page lists its parts at the top, a row of pages moves between them (a column on the left in a wide dock), and a search result opens its page. Stats mode and clean mode hide everything but chat and your numbers.
 
+**Size and layout** (Colors and text): a **Dock size** slider that stays exactly where you put it, how much room Activity gets beside chat, and whether they sit side by side or stacked. With **Pick the size by itself** on, the dock only resizes when you resize it.
+
 ![Settings](docs/settings.png)
 
 ## Help and the Helper
@@ -209,7 +212,7 @@ The **?** button opens Help: a setup checklist, step-by-step guides with links, 
 
 ## Where your sign-in is kept
 
-On your PC, encrypted, inside OBS's own browser storage. Saved chat and stream recaps stay on your PC too. The OBS WebSocket password and your YouTube, TikTok and StreamElements keys are kept the same way. The installer's saved OBS connection is locked in `connect.js`, and the key that opens it is only in OBS's own settings, in your Windows user folder. Nothing readable is ever in this folder. This stops casual reading, not malware running as you.
+On your PC, encrypted, inside OBS's own browser storage. Saved chat and stream recaps stay on your PC too. The OBS WebSocket password and your YouTube, TikTok and StreamElements keys are kept the same way. The installer's saved OBS connection is locked in `connect.js`, and accounts typed into the installer in `accounts.js` (added once, the first time the dock opens), and the key that opens it is only in OBS's own settings, in your Windows user folder. Nothing readable is ever in this folder. This stops casual reading, not malware running as you.
 
 ## For developers
 

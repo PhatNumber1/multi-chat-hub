@@ -82,10 +82,19 @@
     if (MCH.conn) MCH.conn.check();
     fit();
   }
-  // Uses the biggest of four sizes that leaves most of the dock for chat.
-  function fit() {
+  // Uses the biggest of four sizes that leaves most of the dock for chat. It only picks again when the dock itself
+  // changes size (or accounts are added), never just because a number changed, so nothing jumps on its own.
+  // With Pick the size by itself off, the size is yours (Settings > Size and layout) and never changes.
+  let fitKey = '', fitTimer = 0;
+  function fit(force) {
     place();
-    const room = innerHeight * 0.5, root = document.documentElement;
+    const root = document.documentElement;
+    document.body.style.zoom = settings.uiAuto ? '' : String(settings.uiZoom / 100);
+    if (!settings.uiAuto) { root.className = ''; fitKey = ''; return; }
+    const key = [innerWidth, innerHeight, accounts.length, settings.boxLayout, settings.boxFit, document.body.classList.contains('statsMode'), $('today').hidden].join('|');
+    if (!force && key === fitKey) return;
+    fitKey = key;
+    const room = innerHeight * 0.5;
     for (const s of ['', 'snug', 'tinySize', 'mini']) {
       root.className = s;
       const strip = $('today');
@@ -95,7 +104,7 @@
       if (!cut && $('top').offsetHeight + $('alert').offsetHeight + $('tabs').offsetHeight <= room) break;
     }
   }
-  addEventListener('resize', fit);
+  addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => fit(true), 200); });
 
   function emit(event, data) {
     if (event === 'message') { if (hidden(data)) return; queue(data); if (MCH.commands) MCH.commands.onMessage(data); }
@@ -152,6 +161,7 @@
     showJump();
     if (MCH.activity) MCH.activity.reset();
     if (MCH.pins) MCH.pins.reset();
+    if (MCH.accounts && await MCH.accounts.importSaved()) { if (mine !== booting) return; settings.demo = false; MCH.saveSettings(); }
     if (settings.demo) { add(new MCH.DemoAccount(emit)); add(new MCH.DemoAccount(emit, 'tiktok')); return; }
     restoreOld(mine);
     await MCH.accounts.connectAll(() => mine === booting && !settings.demo);
@@ -754,7 +764,10 @@
   // Chat and Activity together: side by side in a wide dock, one above the other in a tall one.
   const splitOn = () => settings.split && !document.body.classList.contains('no-activity');
   function layout() {
-    const wrap = $('chatWrap'), w = wrap.clientWidth, h = wrap.clientHeight, side = w >= 560, fits = side ? h >= 120 : h >= 260;
+    // A little give either way, so a dock right at the edge does not flip back and forth.
+    const wrap = $('chatWrap'), w = wrap.clientWidth, h = wrap.clientHeight, was = document.body.classList.contains('split'), wasSide = document.body.classList.contains('sideways');
+    const side = settings.splitDir === 'side' ? true : settings.splitDir === 'stack' ? false : was ? (wasSide ? w >= 540 : w >= 580) : w >= 560;
+    const fits = side ? h >= (was ? 110 : 130) : h >= (was ? 245 : 275);
     const on = splitOn() && fits && tab !== 'activity';
     document.body.classList.toggle('split', on);
     document.body.classList.toggle('tab-activity', tab === 'activity' && !on);
@@ -777,6 +790,29 @@
     } else if (up ? bar.nextElementSibling !== wrap : wrap.nextElementSibling !== bar) { if (up) wrap.before(bar); else wrap.after(bar); }
     const raid = $('raid');
     if (raid.parentNode !== $('raidSlot') && raid.previousElementSibling !== bar) bar.after(raid);
+  }
+  // Settings > Colors and text > Size and layout: the size is yours, and it stays put.
+  function sizeSection() {
+    const save = () => { MCH.saveSettings(); fit(true); layout(); };
+    const zoomText = el('b', {}, settings.uiZoom + '%');
+    const zoom = el('input', { type: 'range', min: 60, max: 150, step: 5, value: settings.uiZoom, 'aria-label': 'Dock size' });
+    const auto = el('input', { type: 'checkbox', checked: settings.uiAuto });
+    zoom.addEventListener('input', () => { settings.uiAuto = false; auto.checked = false; settings.uiZoom = Number(zoom.value); zoomText.textContent = settings.uiZoom + '%'; fit(true); });
+    zoom.addEventListener('change', save);
+    auto.addEventListener('change', () => { settings.uiAuto = auto.checked; save(); });
+    const splitText = el('b', {}, settings.splitSize + '%');
+    const split = el('input', { type: 'range', min: 20, max: 75, step: 1, value: settings.splitSize, 'aria-label': 'Activity size beside chat' });
+    split.addEventListener('input', () => { settings.splitSize = Number(split.value); splitText.textContent = settings.splitSize + '%'; layout(); });
+    split.addEventListener('change', () => MCH.saveSettings());
+    const dir = el('select', { 'aria-label': 'Chat and Activity' }, ...Object.entries({ auto: 'By the dock’s shape', side: 'Always side by side', stack: 'Always one above the other' }).map(([v, t]) => el('option', { value: v, selected: settings.splitDir === v }, t)));
+    dir.addEventListener('change', () => { settings.splitDir = dir.value; save(); });
+    return section('Size and layout',
+      el('label', { class: 'pickRow' }, el('span', {}, 'Dock size ', zoomText), zoom),
+      el('label', { class: 'check' }, auto, 'Pick the size by itself'),
+      el('p', { class: 'dim' }, 'Moving the slider makes the size yours: it never changes on its own. With Pick the size by itself on, it only changes when you resize the dock.'),
+      el('label', { class: 'pickRow' }, el('span', {}, 'Activity beside chat ', splitText), split),
+      el('label', { class: 'pickRow' }, el('span', {}, 'Chat and Activity'), dir),
+      el('p', { class: 'dim' }, 'Activity beside chat is set in the Activity tab’s two small buttons. You can also drag the line between them.'));
   }
   function setSplit(on) {
     settings.split = on;
@@ -840,7 +876,7 @@
   ];
   // How the Settings home groups the pages.
   const SHELVES = [['Your accounts', ['accounts']], ['How it looks', ['layout', 'look']], ['Chat', ['chat', 'history']], ['While you stream', ['alerts', 'numbers', 'live', 'mod']], ['', ['about']]];
-  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', 'Gift alerts': 'alerts', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
+  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', 'Gift alerts': 'alerts', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Size and layout': 'look', 'Moderation options': 'mod', 'More': 'about' };
   function wordFilterSection() {
     const box = el('textarea', { rows: 4, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from every account' }, settings.filterWords);
     box.addEventListener('change', () => { settings.filterWords = box.value; MCH.saveSettings(); renderPanel(); });
@@ -1192,6 +1228,7 @@
       MCH.themes ? MCH.themes.section() : '',
       section('Saved colors', el('p', { class: 'dim' }, 'Your own color sets for Classic: save the colors above under a name and load them later.'), ...themes, name, btn('Save current colors', saveTheme)),
       section('Font', font, el('div', { class: 'colorRow' }, size, sizeText)),
+      sizeSection(),
       section('Clean mode hides', ...toggles(CLEAN, 'cleanHide')),
       ...(MCH.raid ? [section('Stats mode', el('p', { class: 'dim' }, 'Your numbers and chat, nothing else. Pick the numbers, and a color for each. Dark colors are lightened so they stay readable.'), ...MCH.raid.statsSettings(color), el('h4', {}, 'Stats mode hides'), ...toggles(Object.fromEntries(Object.entries(CLEAN).filter(([k]) => k !== 'today')), 'statsHide'))] : []),
     ];

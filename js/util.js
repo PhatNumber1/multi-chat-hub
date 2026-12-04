@@ -1,5 +1,15 @@
 (function () {
   'use strict';
+  // After Uninstall removed everything, a new install brings reset.js once: clear what the
+  // uninstaller could not reach (settings, totals) before anything reads them.
+  try {
+    const id = typeof window !== 'undefined' && window.MCH_RESET;
+    if (typeof id === 'string' && /^[0-9a-f]{1,64}$/.test(id) && localStorage.getItem('mch.reset') !== id) {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('mch.')) localStorage.removeItem(k);
+      for (const db of ['mch-secrets', 'mch-history', 'mch-search']) indexedDB.deleteDatabase(db);
+      localStorage.setItem('mch.reset', id);
+    }
+  } catch { /* storage unavailable */ }
   // All chat text goes in through textContent, never as HTML.
   MCH.el = function (tag, props, ...kids) {
     const n = document.createElement(tag);
