@@ -138,6 +138,8 @@
       s('Raid Random',
         points('The button at the bottom finds a live channel like yours: same category, about your size, your language first.', 'You see their picture, numbers and stream title. Click their name to open their Twitch page, then approve it or pick another.', 'Once Twitch confirms the raid, your stream ends after 5 seconds, and you can press Keep streaming.', 'If anything is unclear, your stream keeps running and it asks you.'),
         p('Under the gear, in Go Live, Raid and Ads > Raid Random, choose viewer and follower ranges, category, language, how long they have been live, mature streams, names to try first or never raid, and the speed: a goodbye countdown, a Raid Now button, and how soon your stream ends. Twitch holds every raid for up to 90 seconds; its own Raid Now button, at the top of your Twitch chat, sends it sooner.'),
+        p('Raid history (the people button in the Activity tab, or in Raid Random settings) lists everyone you raided, with viewers sent and quick Try these first / Never raid.'),
+        p('Each live account also has a small red End. It asks End? Yes / No in its row and stops only that account’s OBS stream. Which stream it ends is set in Go Live, Raid and Ads > End buttons.'),
         p('Raids made here do not use the Raid Random website or its network.')),
       s('TikTok’s new key every time',
         p('TikTok gives a new stream key for each LIVE, and has no way for an app to fetch it. The TikTok Go Live helper does the rest.'),

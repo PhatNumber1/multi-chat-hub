@@ -252,6 +252,51 @@
     const left = outs ? list.filter((o) => { const n = outs.find(o.id); return n && n.active; }) : list;
     if (left.length) throw new Error(left.map(label).join(', ') + ' is still live.');
   }
+  /* ---------- End buttons on each live account ---------- */
+
+  // Which OBS stream an account ends: your choice in Settings, or the one stream named for its platform
+  // (two TikTok outputs: the one with the account's name in it), or the main stream when none is named for it.
+  const streams = () => (ready() ? outs.list.filter((o) => o.kind === 'stream') : []);
+  function guessFor(a) {
+    const all = streams(), named = all.filter((o) => platformOf(label(o)) === a.platform);
+    if (named.length === 1) return named[0];
+    if (named.length > 1) { const n = String(a.name || '').toLowerCase(); return named.find((o) => n && label(o).toLowerCase().includes(n)) || null; }
+    return all.find((o) => o.id === 'main:stream' && !platformOf(label(o))) || null;
+  }
+  function outputFor(a) {
+    if (!a || a.link || !ready()) return null;
+    const pick = settings.endMap[a.id];
+    if (pick === 'none') return null;
+    if (pick) return streams().find((o) => o.id === pick) || null;
+    return guessFor(a);
+  }
+  // Ends just that one stream. True when OBS says it stopped.
+  async function endOne(id) {
+    const o = ready() && outs.find(id);
+    if (!o || !o.active) return false;
+    return drive(o, false);
+  }
+  function endSection(accounts) {
+    const c = el('input', { type: 'checkbox', checked: settings.endButtons });
+    c.addEventListener('change', () => { settings.endButtons = c.checked; MCH.saveSettings(); if (MCH.boxes) MCH.boxes.draw(true); });
+    const kids = [el('label', { class: 'check' }, c, 'Show a small End button on each live account'),
+      el('p', { class: 'dim' }, settings.confirmLive ? 'It asks “End? Yes / No” first. Turn off “Ask before starting or ending one stream” in Go Live to end in one click.' : 'It ends in one click, since “Ask before starting or ending one stream” is off in Go Live.')];
+    const real = accounts.filter((a) => !a.link);
+    if (!ready()) kids.push(el('p', { class: 'dim' }, 'Connect OBS to choose which stream each account ends.'));
+    else if (real.length) {
+      kids.push(el('p', { class: 'dim' }, 'Which OBS stream each account ends. It is found from the stream’s name; change it if it guessed wrong.'));
+      for (const a of real) {
+        const g = guessFor(a), now = settings.endMap[a.id] || '';
+        const s = el('select', { 'aria-label': 'Stream that ' + MCH.app.label(a) + ' ends' },
+          el('option', { value: '', selected: !now }, 'Found by itself: ' + (g ? label(g) : 'none found')),
+          ...streams().map((o) => el('option', { value: o.id, selected: now === o.id }, label(o))),
+          el('option', { value: 'none', selected: now === 'none' }, 'No End button'));
+        s.addEventListener('change', () => { if (s.value) settings.endMap[a.id] = s.value; else delete settings.endMap[a.id]; MCH.saveSettings(); if (MCH.boxes) MCH.boxes.draw(true); });
+        kids.push(el('label', {}, MCH.look.platforms[a.platform] + ' · ' + MCH.app.label(a), s));
+      }
+    }
+    return MCH.app.section('End buttons', ...kids);
+  }
   // For TikTok Go Live: an Aitum output by its own name.
   const findOutput = (name) => (ready() ? outs.list.find((o) => o.kind === 'stream' && !o.main && o.name === name) || null : null);
   async function startOutput(name) { const o = findOutput(name); return !!o && (o.active || await drive(o, true)); }
@@ -314,7 +359,7 @@
   const onAir = () => !!outs && outs.list.some((o) => o.kind === 'stream' && o.active);
   const state = () => (client ? { state: client.state, note: client.note } : { state: 'off', note: 'Not set up' });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && client && client.state !== 'ok' && !settings.demo) reconnect(true); });
-  MCH.live = { reconnect, start, settingsSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord, streamingNow, endFor, findOutput, startOutput };
+  MCH.live = { reconnect, start, settingsSection, endSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord, streamingNow, endFor, findOutput, startOutput, outputFor, endOne, label };
   setInterval(poll, 2000);
   start();
 })();

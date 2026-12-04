@@ -8,7 +8,7 @@
   // A stream is stopped in exactly two cases: Twitch confirmed THIS raid, or you pressed the button.
   const MAX_PAGES = 50, ELSEWHERE_GAMES = 8, ELSEWHERE_PAGES = 6, CLOSEST = 10, NEAR = 150;
   const TIERS = [0.5, 1, 2]; // within 50%, 100%, 200% of your viewers
-  const FRESH = 120000, REMEMBER = 50, FOLLOW_TRIES = 12;
+  const FRESH = 120000, REMEMBER = 500, FOLLOW_TRIES = 12;
   // Who to raid, from Settings. These defaults are how Raid Random always worked.
   const PREFS = { viewers: 'near', vMin: 0, vMax: 0, fMin: 0, fMax: 0, category: 'first', language: 'first', minLive: 0, mature: false, repeatDays: 0, pick: 'random', first: [], never: [] };
   const sizeOk = (s, p) => s.viewer_count >= p.vMin && (!p.vMax || s.viewer_count <= p.vMax);
@@ -135,9 +135,10 @@
       if (!await this.obs.isStreaming()) throw new UserError('OBS is not streaming, so there is nothing to end.');
       return mine;
     }
-    remember(target, result) {
+    // Raid history: who, when, how it ended, and their numbers then.
+    remember(target, result, more) {
       const h = this.history().filter((r) => !(r.id === target.user_id && r.result === 'started'));
-      h.push({ id: target.user_id, login: target.user_login, at: this.now(), result });
+      h.push(Object.assign({ id: target.user_id, login: target.user_login, name: target.user_name, at: this.now(), result, viewers: target.viewer_count, game: target.game_name || '', picture: target.picture || '' }, more || {}));
       this.save(h.slice(-REMEMBER));
     }
     async find(note) {
@@ -238,7 +239,7 @@
         await this.api.startRaid(target.user_id);
       } catch (e) {
         if (step !== this.step) return;
-        if (sent && e.status === 400) { await this.another(step, target, target.user_name + ' is not accepting this raid.'); return; }
+        if (sent && e.status === 400) { this.remember(target, 'refused'); await this.another(step, target, target.user_name + ' is not accepting this raid.'); return; }
         if (sent && e.status === 409) { this.set('error', { message: 'A raid is already running on Twitch. Finish or cancel it there first.' }); return; }
         if (sent && e.status === 429) { this.set('error', { message: 'Twitch allows 10 raid tries per 10 minutes. Please wait a little.' }); return; }
         if (sent && !e.signedOut && (!e.status || e.status >= 500)) { // no clear answer: watch as if it had begun
@@ -290,7 +291,7 @@
       const { target } = this.info;
       clearTimeout(this.timer);
       if (e.to_broadcaster_user_id !== target.user_id) { this.set('ask', { target, message: 'You raided ' + e.to_broadcaster_user_name + ' instead. Your stream is still running.' }); return; }
-      this.remember(target, 'confirmed');
+      this.remember(target, 'confirmed', Number.isFinite(e.viewers) ? { sent: e.viewers } : {});
       if (this.cancelling) { this.set('ask', { target, message: 'The raid went through before it could be cancelled. Your stream is still running.' }); return; }
       const pr = this.prefs(), grace = pr.endAfter != null ? Number(pr.endAfter) * 1000 : this.graceMs;
       if (!grace) { this.stop(target); return; }
@@ -319,6 +320,13 @@
   const history = () => { try { const h = JSON.parse(localStorage.getItem(HIST) || '[]'); return Array.isArray(h) ? h : []; } catch { return []; } };
   const save = (h) => { try { localStorage.setItem(HIST, JSON.stringify(h)); } catch { /* storage unavailable */ } };
   const twitch = () => accounts.filter((a) => a.platform === 'twitch' && (a.user || a.demo) && !a.stopped);
+  let demoHist = null; // demo raids are kept in memory only
+  const demoHistory = () => demoHist || (demoHist = [
+    { id: 'd1', login: 'latenightlou', name: 'LateNightLou', at: Date.now() - 2 * 86400000, result: 'confirmed', viewers: 61, game: 'Just Chatting', sent: 47 },
+    { id: 'd0', login: 'cozypixel', name: 'CozyPixel', at: Date.now() - 2 * 86400000 - 180000, result: 'cancelled', viewers: 30, game: 'Just Chatting' },
+    { id: 'd2', login: 'speedysam', name: 'SpeedySam', at: Date.now() - 4 * 86400000, result: 'refused', viewers: 44, game: 'Celeste' },
+    { id: 'd3', login: 'artbyada', name: 'ArtByAda', at: Date.now() - 4 * 86400000 - 1700000, result: 'confirmed', viewers: 51, game: 'Art', sent: 44 }].reverse());
+  const histOf = (a) => (a && a.demo ? demoHistory : history), keepOf = (a) => (a && a.demo ? (h) => { demoHist = h; } : save);
 
   function realApi(a) {
     const drop = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ''));
@@ -341,7 +349,7 @@
     flow = new Raid({
       api: a.demo ? a.raidApi((e) => { if (flow) flow.onRaid(e); }) : realApi(a), me: a.demo ? 'me' : a.user.id, lineReady: () => a.demo || a.raidReady === true,
       obs: { isStreaming: async () => MCH.live.streamingNow(settings.raidEnd), stop: () => MCH.live.endFor(settings.raidEnd) },
-      history: a.demo ? () => [] : history, save: a.demo ? () => {} : save, changed: () => draw(),
+      history: histOf(a), save: keepOf(a), changed: () => draw(),
       prefs: () => Object.assign({}, settings.raidPrefs, { first: settings.raidFirst, never: settings.raidNever }),
     });
   }
@@ -424,7 +432,7 @@
       if (i.target) kids.push(p('Raid complete!'));
       if (i.sent) kids.push(p('Stopping your stream...'));
       else kids.push(count('Your stream ends in ', ' seconds.'), b('Keep streaming', go(() => flow.keepStreaming())));
-    } else if (st === 'stopped') kids.push(...(i.target ? [p('You raided', 'dim'), name(), p('Your stream has ended.')] : [p('Your stream has ended. Nobody was raided.')]), b('OK', go(() => flow.cancel())));
+    } else if (st === 'stopped') kids.push(...(i.target ? [p('You raided', 'dim'), name(), p('Your stream has ended.')] : [p('Your stream has ended. Nobody was raided.')]), b('OK', go(() => flow.cancel())), el('button', { type: 'button', class: 'link', on: { click: () => openHistory() } }, 'Raid history'));
     else if (st === 'ask') kids.push(p(i.message), b('End stream now', go(() => flow.stopNow()), true), b('Keep streaming', go(() => flow.keepStreaming())));
     else if (st === 'nobody') kids.push(p('Could not find anybody. End stream?', 'raidName'), p(i.message, 'dim'), b('End stream', go(() => flow.endAnyway()), true), pair(b('Try again', go(() => flow.find())), b('Keep streaming', go(() => flow.cancel()))));
     else if (st === 'error') kids.push(p(i.message), b('Try again', go(() => flow.find()), true), b('Close', go(() => flow.cancel())));
@@ -526,11 +534,101 @@
   // From a Twitch account: { type, event }
   function onEvent(a, type, e) {
     if (type === 'channel.raid' && flow && flowAccount === a) flow.onRaid(e);
+    if (type === 'channel.raid' && a.user && e.from_broadcaster_user_id === a.user.id) outsideRaid(a, e);
     if (type === 'channel.subscribe') { today(a).subs++; keepDay(); drawToday(); }
   }
   const check = (text, on, fn) => { const c = el('input', { type: 'checkbox', checked: on }); c.addEventListener('change', () => { fn(c.checked); MCH.saveSettings(); drawToday(); draw(); }); return el('label', { class: 'check' }, c, text); };
   // Raid Random has its own page; today's numbers live with the other numbers.
   function settingsSection() { return [raidSection(), todaySection()]; }
+
+  /* ---------- raid history ---------- */
+
+  // A raid you started on Twitch itself, heard while the dock is open.
+  function outsideRaid(a, e) {
+    const h = history(), to = e.to_broadcaster_user_id;
+    if (h.some((r) => r.id === to && r.result === 'confirmed' && Date.now() - r.at < 600000)) return; // the dock's own raid
+    h.push({ id: to, login: e.to_broadcaster_user_login || '', name: e.to_broadcaster_user_name || e.to_broadcaster_user_login || '', at: Date.now(), result: 'confirmed', sent: Number.isFinite(e.viewers) ? e.viewers : null, onTwitch: true });
+    save(h.slice(-REMEMBER_UI));
+  }
+  const REMEMBER_UI = 500;
+  const view = { show: 'all', find: '', open: null };
+  const ord = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  const RESULT = { confirmed: ['Raided', 'ok'], started: ['Not confirmed', 'no'], cancelled: ['Cancelled', 'cx'], refused: ['Not accepted', 'no'] };
+  function dayOf(t) {
+    const d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0);
+    const diff = Math.round((today - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
+    return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+  }
+  function historyPage() {
+    const A = MCH.app, a = flowAccount && flowAccount.demo ? flowAccount : twitch()[0], h = (a ? histOf(a) : history)().filter((r) => r && r.id), put = a ? keepOf(a) : save;
+    const done = h.filter((r) => r.result === 'confirmed');
+    const count = new Map(), nth = new Map();
+    for (const r of h) if (r.result === 'confirmed') { count.set(r.id, (count.get(r.id) || 0) + 1); nth.set(r, count.get(r.id)); }
+    const sent = done.reduce((n, r) => n + (Number.isFinite(r.sent) ? r.sent : 0), 0);
+    const tile = (v, w) => el('div', { class: 'rhTile' }, el('b', {}, v.toLocaleString()), el('span', {}, w));
+    const seg = el('div', { class: 'rhSeg', role: 'group', 'aria-label': 'Show' }, ...[['all', 'All'], ['done', 'Raided'], ['not', 'Not raided']].map(([k, t]) => {
+      const x = el('button', { type: 'button', class: view.show === k ? 'on' : '', on: { click: () => { view.show = k; A.renderPanel(); } } }, t);
+      x.setAttribute('aria-pressed', String(view.show === k));
+      return x;
+    }));
+    const find = el('input', { type: 'search', class: 'rhFind', placeholder: 'Search names', value: view.find, 'aria-label': 'Search names' });
+    const listBox = el('div', { class: 'rhList' });
+    const page = (r) => 'https://www.twitch.tv/' + encodeURIComponent(r.login || r.name || '');
+    const addTo = (key, r) => {
+      const n = String(r.login || '').toLowerCase();
+      if (!/^[a-z0-9_]{1,25}$/.test(n)) { toast('This raid has no Twitch name saved.'); return; }
+      const other = key === 'raidFirst' ? 'raidNever' : 'raidFirst';
+      settings[other] = settings[other].filter((x) => x !== n);
+      if (!settings[key].includes(n)) settings[key] = settings[key].concat(n).slice(0, 50);
+      MCH.saveSettings();
+      toast(r.name + (key === 'raidFirst' ? ' is in Try these first.' : ' is in Never raid.'));
+      A.renderPanel();
+    };
+    function row(r) {
+      const [word, cls] = RESULT[r.result] || ['Unknown', 'cx'], href = page(r), name = r.name || r.login || 'Unknown';
+      const letter = () => el('span', { class: 'rhPic letter', 'aria-hidden': 'true' }, name.charAt(0).toUpperCase());
+      const pic = PIC.test(r.picture || '') ? el('img', { class: 'rhPic', alt: '', src: r.picture, loading: 'lazy', on: { error: (e) => e.target.replaceWith(letter()) } }) : letter();
+      const meta = [new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+        r.result === 'confirmed' && Number.isFinite(r.sent) ? 'sent ' + r.sent.toLocaleString() + ' viewers' : '',
+        r.result === 'cancelled' ? 'you cancelled' : r.result === 'refused' ? 'they don’t allow raids from you' : r.result === 'started' ? 'Twitch did not confirm it' : '',
+        Number.isFinite(r.viewers) ? 'they had ' + r.viewers.toLocaleString() : '', r.game || '', r.onTwitch ? 'started on Twitch' : ''].filter(Boolean).join(' · ');
+      const open = view.open === r;
+      const more = el('button', { type: 'button', class: 'rhMore', title: 'More for ' + name, 'aria-label': 'More for ' + name, on: { click: () => { view.open = open ? null : r; A.renderPanel(); } } }, '⋯');
+      more.setAttribute('aria-expanded', String(open));
+      const n = nth.get(r) || 0;
+      const kids = [el('div', { class: 'rhRow' }, el('a', { href, class: 'rhPicLink', tabIndex: -1, title: 'Open ' + name + '’s Twitch page', on: { click: openOut(href) } }, pic),
+        el('div', { class: 'rhText' }, el('div', {}, el('a', { href, class: 'rhName', title: 'Open ' + name + '’s Twitch page', on: { click: openOut(href) } }, name), n > 1 ? el('span', { class: 'rhNth' }, ord(n) + ' raid') : ''), el('div', { class: 'rhMeta' }, meta)),
+        el('span', { class: 'rhRes ' + cls }, word), more)];
+      if (open) {
+        const login = String(r.login || '').toLowerCase();
+        kids.push(el('div', { class: 'rhMenu' },
+          el('button', { type: 'button', on: { click: openOut(href) } }, 'Open Twitch page'),
+          settings.raidFirst.includes(login) ? el('span', { class: 'dim' }, 'In Try these first') : el('button', { type: 'button', on: { click: () => addTo('raidFirst', r) } }, 'Add to Try these first'),
+          settings.raidNever.includes(login) ? el('span', { class: 'dim' }, 'In Never raid') : el('button', { type: 'button', on: { click: () => addTo('raidNever', r) } }, 'Add to Never raid'),
+          el('button', { type: 'button', on: { click: async () => toast(await MCH.copy(r.login || name) ? 'Copied ' + (r.login || name) + '.' : 'Could not copy.') } }, 'Copy name')));
+      }
+      return kids;
+    }
+    function fill() {
+      const q = view.find.trim().toLowerCase();
+      const shown = h.slice().reverse().filter((r) => (view.show === 'all' || (view.show === 'done') === (r.result === 'confirmed')) && (!q || String(r.name || '').toLowerCase().includes(q) || String(r.login || '').toLowerCase().includes(q)));
+      const out = [];
+      let day = '';
+      for (const r of shown) { const d = dayOf(r.at); if (d !== day) { day = d; out.push(el('div', { class: 'rhDay' }, d)); } out.push(...row(r)); }
+      listBox.replaceChildren(...(out.length ? out : [el('p', { class: 'dim' }, h.length ? 'No raids match.' : 'No raids yet. Raids you start with Raid Random show here, and raids you start on Twitch while the dock is open.')]));
+    }
+    find.addEventListener('input', () => { view.find = find.value; fill(); });
+    fill();
+    const asText = () => h.slice().reverse().map((r) => new Date(r.at).toLocaleString() + '  ' + (r.name || r.login) + '  ' + (RESULT[r.result] || ['?'])[0] + (Number.isFinite(r.sent) ? ', sent ' + r.sent : '') + (r.game ? ', ' + r.game : '')).join('\n');
+    return [A.head('Raid history'),
+      el('div', { class: 'rhTiles' }, tile(done.length, done.length === 1 ? 'raid' : 'raids'), tile(sent, 'viewers sent'), tile(new Set(done.map((r) => r.id)).size, 'channels')),
+      el('div', { class: 'rhTools' }, seg, find), listBox,
+      el('div', { class: 'row left' },
+        el('button', { type: 'button', disabled: !h.length, on: { click: async () => toast(await MCH.copy(asText()) ? 'Raid history copied.' : 'Could not copy.') } }, 'Copy as text'),
+        el('button', { type: 'button', class: 'danger', disabled: !h.length, on: { click: async () => { if (!await A.ask('Delete your raid history? This cannot be undone. “Don’t raid the same channel again” starts over too.', 'Delete')) return; put([]); view.open = null; A.renderPanel(); } } }, 'Delete history')),
+      el('p', { class: 'dim' }, 'Your last ' + REMEMBER_UI + ' raids are kept on this PC only. Raids from before 0.16.0 show only a name and date.')];
+  }
+  function openHistory() { view.open = null; view.find = ''; view.show = 'all'; MCH.app.openPage(historyPage); }
   function todaySection() {
     const tw = twitch();
     const from = el('select', { 'aria-label': 'Numbers from' }, ...tw.map((a) => el('option', { value: a.id, selected: a === main() }, label(a))));
@@ -607,7 +705,7 @@
       el('h4', {}, 'After the raid'),
       check('End every stream, not only the main one', settings.raidEnd === 'all', (on) => { settings.raidEnd = on ? 'all' : 'main'; }),
       sum,
-      el('div', { class: 'row left' }, el('button', { type: 'button', on: { click: () => { settings.raidPrefs = MCH.look.copy(D); MCH.saveSettings(); draw(); d.replaceWith(raidSection()); toast('Raid Random works as it always did. Your name lists stay.'); } } }, 'Reset to how it always worked')),
+      el('div', { class: 'row left' }, el('button', { type: 'button', on: { click: openHistory } }, 'Raid history (' + history().filter((r) => r.result === 'confirmed').length + ')'), el('button', { type: 'button', on: { click: () => { settings.raidPrefs = MCH.look.copy(D); MCH.saveSettings(); draw(); d.replaceWith(raidSection()); toast('Raid Random works as it always did. Your name lists stay.'); } } }, 'Reset to how it always worked')),
       note('Raids made here do not use the Raid Random website or network.'));
     return d;
   }
@@ -629,7 +727,7 @@
       return [row];
     });
   }
-  MCH.raid = { draw, drawToday, onEvent, settingsSection, statsSettings, view: () => (flow ? flow.state : 'idle'), busy: () => !!(flow && flow.busy) };
+  MCH.raid = { draw, drawToday, onEvent, settingsSection, statsSettings, openHistory, view: () => (flow ? flow.state : 'idle'), busy: () => !!(flow && flow.busy) };
   applyLook();
   setInterval(() => { draw(); drawToday(); pollNumbers(); }, 1000);
   draw();

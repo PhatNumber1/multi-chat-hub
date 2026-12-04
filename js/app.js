@@ -839,7 +839,7 @@
   ];
   // How the Settings home groups the pages.
   const SHELVES = [['Your accounts', ['accounts']], ['How it looks', ['layout', 'look']], ['Chat', ['chat', 'history']], ['While you stream', ['alerts', 'numbers', 'live', 'mod']], ['', ['about']]];
-  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
+  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Moderation options': 'mod', 'More': 'about' };
   function wordFilterSection() {
     const box = el('textarea', { rows: 4, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from every account' }, settings.filterWords);
     box.addEventListener('change', () => { settings.filterWords = box.value; MCH.saveSettings(); renderPanel(); });
@@ -953,6 +953,7 @@
     if (MCH.raid) for (const n of [].concat(MCH.raid.settingsSection())) put(SECTION_GROUP[n.dataset.title] || 'live', n);
     if (MCH.boxes) put('numbers', MCH.boxes.numbersSection());
     if (MCH.live) put('live', MCH.live.settingsSection());
+    if (MCH.live) put('live', MCH.live.endSection(accounts));
     put('live', adsSection());
     put('live', section('More Go Live options', check('Show a button for every output under Go Live', 'liveChips', () => MCH.live.draw(true))));
     if (MCH.mod) put('mod', MCH.mod.settingsSection());

@@ -1131,3 +1131,40 @@ body.av-big .line .av.letter { font-size: 12px; }
 .raidAdd input { flex: 1; min-width: 0; }
 .raidSum { padding: 8px 10px; border-radius: var(--r); background: var(--box2); font-size: 13px; }
 .raidSum b { color: var(--hi); font-weight: 600; }
+
+/* a small red End on each live account */
+.endBtn { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 4px; margin: 0 2px; padding: 1px 8px; min-height: 22px; border: 0; border-radius: 5px; background: #d93b3b; color: #fff; font-size: 12px; font-weight: 600; line-height: 1.2; }
+button.endBtn:hover:not(:disabled) { background: #ef4b4b; }
+.endSq { display: inline-block; width: 7px; height: 7px; border-radius: 1px; background: #fff; }
+.endSure { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 4px; margin: 0 2px; font-size: 12px; font-weight: 600; color: #ffb3b3; white-space: nowrap; }
+.endNo { padding: 1px 8px; min-height: 22px; font-size: 12px; border-radius: 5px; line-height: 1.2; }
+.sbName .endBtn, .sbName .endSure { margin-left: 4px; }
+
+/* Raid history */
+.rhTiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; }
+.rhTile { padding: 7px 9px; border-radius: var(--r); background: var(--box); }
+.rhTile b { display: block; font-size: 18px; color: var(--hi); font-variant-numeric: tabular-nums; }
+.rhTile span { font-size: 12px; color: var(--dim); }
+.rhTools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
+.rhSeg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--field); }
+.rhSeg button { padding: 3px 9px; background: none; font-size: 12px; }
+.rhSeg button.on { background: var(--purple); color: var(--on-accent); }
+#panel input.rhFind { flex: 1 1 120px; width: auto; margin: 0; }
+.rhDay { padding: 10px 2px 3px; font-size: 12px; color: var(--dim); }
+.rhRow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 6px 2px; border-bottom: 1px solid var(--box2); }
+.rhPicLink { display: block; border-radius: 50%; text-decoration: none; }
+.rhPic { display: block; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: var(--plain); }
+.rhPic.letter { display: grid; place-items: center; color: var(--hi); font-weight: 700; background: var(--sel2); }
+.rhText { min-width: 0; }
+a.rhName { color: var(--hi); font-weight: 700; text-decoration: none; }
+a.rhName:hover { text-decoration: underline; }
+.rhNth { margin-left: 6px; font-size: 11px; color: var(--lilac); }
+.rhMeta { font-size: 12px; color: var(--dim); }
+.rhRes { padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.rhRes.ok { background: #173d26; color: #8ff0ac; }
+.rhRes.cx { background: var(--plain); color: var(--text2); }
+.rhRes.no { background: #4a3510; color: #ffd479; }
+.rhMore { padding: 2px 8px; background: none; color: var(--dim); }
+.rhMenu { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 2px 0 6px 42px; padding: 6px; border-radius: var(--r); background: var(--box); }
+.rhMenu button { padding: 3px 9px; font-size: 12px; }
+.rhMenu .dim { font-size: 12px; padding: 0 4px; }

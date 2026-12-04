@@ -7,6 +7,11 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.16.0:
+
+- **Raid history:** everyone you raided, with viewers sent, their numbers, totals, search, and quick Try these first / Never raid.
+- **End buttons:** a small red End on each live account, with End? Yes / No right in the row, that stops only that account's OBS stream.
+
 New in 0.15.0:
 
 - **Profile pictures in chat**, small or large, or off in Show / hide. Kick names show a first letter, since Kick sends no pictures.

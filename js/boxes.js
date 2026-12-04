@@ -166,6 +166,22 @@
     b.setAttribute('aria-pressed', String(on));
     return b;
   };
+  // A small red End on each live account. With “ask first” on, it turns into End? Yes / No.
+  const sure = new Set();
+  const endOut = (a) => (settings.endButtons && isLive(a) && MCH.live && MCH.live.outputFor ? MCH.live.outputFor(a) : null);
+  function endBtn(a) {
+    const o = endOut(a);
+    if (!o || !o.active) { sure.delete(a.id); return ''; }
+    const name = MCH.live.label(o), stop = (e) => e.stopPropagation();
+    const go = async (e) => { stop(e); sure.delete(a.id); draw(true); await MCH.live.endOne(o.id); draw(true); };
+    if (sure.has(a.id)) {
+      return el('span', { class: 'endSure', on: { click: stop } }, el('span', { title: 'Ends ' + name + ' in OBS' }, 'End?'),
+        el('button', { type: 'button', class: 'endBtn', 'aria-label': 'Yes, end ' + name, on: { click: go } }, 'Yes'),
+        el('button', { type: 'button', class: 'endNo', 'aria-label': 'No, keep streaming', on: { click: (e) => { stop(e); sure.delete(a.id); draw(true); } } }, 'No'));
+    }
+    return el('button', { type: 'button', class: 'endBtn', title: 'End ' + name + ' in OBS', 'aria-label': 'End the stream on ' + label(a), on: { click: (e) => { if (settings.confirmLive) { stop(e); sure.add(a.id); draw(true); } else go(e); } } }, el('i', { class: 'endSq', 'aria-hidden': 'true' }), 'End');
+  }
+  const endKey = (a) => { const o = endOut(a); return o ? [o.id, o.active, sure.has(a.id)] : 0; };
   const tag = (a) => (a.link ? '' : a.off ? el('span', { class: 'bxTag off' }, 'OFF') : isLive(a) ? el('span', { class: 'bxTag' }, 'LIVE') : el('span', { class: 'bxTag off' }, 'OFFLINE'));
   const nameBtn = (a, ...more) => el('button', { type: 'button', class: 'statMain', title: label(a) + ': ' + a.note + '. Click for its settings', on: { click: () => MCH.accounts.open(a.id) } }, logo(a.platform), el('span', { class: 'acctName' }, label(a)), el('span', { class: 'dot ' + a.status }), tag(a), ...more);
   const viewers = (a, word) => (a.link || cfgOf(a).viewers === false ? '' : el('b', { class: 'bxView' + (isLive(a) ? '' : ' none') }, ...(isLive(a) ? [MCH.icon('eye'), ' ' + a.viewers.toLocaleString()] : [a.off ? 'off' : 'not live']), isLive(a) && word ? el('small', {}, ' watching') : ''));
@@ -194,7 +210,7 @@
     const o = el('div', { class: 'bxAll' }, head(t), el('div', { class: 'bxTiles' }, ...TOTALS.map(([k, i, w]) => tile(i, t[k], w))));
     const cards = accts.map((a) => {
       const c = el('div', { class: 'acct stat bxCard' + (a.off || cfgOf(a).chat === false ? ' quiet' : '') + (isLive(a) ? '' : ' offline'), style: '--c:' + (COLOR[a.platform] || '#7b7d89') },
-        el('div', { class: 'bxCardHead' }, nameBtn(a, viewers(a, !wide())), chatBtn(a)));
+        el('div', { class: 'bxCardHead' }, nameBtn(a, viewers(a, !wide())), endBtn(a), chatBtn(a)));
       const ks = keysFor(a);
       if (ks.length) c.append(el('div', { class: 'bxGrid' }, ...ks.map((k) => stat(a, k))));
       c.append(tikFoot(a));
@@ -210,7 +226,7 @@
       const ks = keysFor(a), fk = a.platform === 'youtube' ? 'subscribers' : 'followers', xk = extra[a.platform];
       const cell = (k) => (k && PLATFORM[a.platform] && !a.link ? (() => { const v = value(a, k); return el('td', { title: STAT[k] ? STAT[k][2] : '' }, el('b', { class: v == null ? 'none' : '' }, short(v))); })() : el('td', {}, ''));
       const tr = el('tr', { class: 'acct' + (isLive(a) ? '' : ' offline') + (a.off || cfgOf(a).chat === false ? ' quiet' : ''), style: '--c:' + (COLOR[a.platform] || '#7b7d89') },
-        el('td', { class: 'sbName' }, nameBtn(a), chatBtn(a)), el('td', {}, a.link ? '' : isLive(a) ? el('b', {}, a.viewers.toLocaleString()) : el('span', { class: 'bxTag off' }, 'OFF')),
+        el('td', { class: 'sbName' }, nameBtn(a), endBtn(a), chatBtn(a)), el('td', {}, a.link ? '' : isLive(a) ? el('b', {}, a.viewers.toLocaleString()) : el('span', { class: 'bxTag off' }, 'OFF')),
         cell(fk), cell(a.platform === 'youtube' ? 'members' : 'newFollowers'),
         el('td', { class: 'sbExtra' }, ...(xk && ks.includes(xk) && isLive(a) ? [el('b', {}, short(value(a, xk))), ' ' + STAT[xk][1]] : !isLive(a) && a.platform === 'tiktok' ? [el('b', {}, short(value(a, 'videoLikes'))), ' video likes'] : [])));
       return tr;
@@ -232,7 +248,7 @@
     if (a) {
       const s = started(a), ks = keysFor(a);
       kids.push(el('div', { class: 'swPanel stat', style: '--c:' + (COLOR[a.platform] || '#7b7d89') },
-        el('div', { class: 'bxCardHead' }, nameBtn(a, s ? el('small', { class: 'swTime' }, clock(Date.now() - s)) : ''), chatBtn(a)),
+        el('div', { class: 'bxCardHead' }, nameBtn(a, s ? el('small', { class: 'swTime' }, clock(Date.now() - s)) : ''), endBtn(a), chatBtn(a)),
         el('div', { class: 'swTiles' }, ...ks.map((k) => tile(STAT[k][0], value(a, k), STAT[k][1], STAT[k][2]))), tikFoot(a)));
     }
     return [[o], kids];
@@ -251,7 +267,7 @@
       const toggle = el('button', { type: 'button', class: 'rwOpen', title: open ? 'Show less' : 'Show its numbers', 'aria-label': (open ? 'Fold ' : 'Open ') + label(a), on: { click: () => { settings.boxOpen = settings.boxOpen.filter((x) => x !== a.id).concat(open ? [] : [a.id]); MCH.saveSettings(); draw(true); } } }, MCH.icon(open ? 'up' : 'down'));
       toggle.setAttribute('aria-expanded', String(open));
       const r = el('div', { class: 'acct stat rwRow' + (open ? ' open' : '') + (isLive(a) ? '' : ' offline') + (a.off || cfgOf(a).chat === false ? ' quiet' : ''), style: '--c:' + (COLOR[a.platform] || '#7b7d89') },
-        el('div', { class: 'bxCardHead' }, nameBtn(a, el('span', { class: 'rwQuick' }, viewers(a), fv != null ? el('span', { title: STAT[fk][2] }, MCH.icon('people'), ' ' + short(fv)) : '')), chatBtn(a), ks.length ? toggle : ''));
+        el('div', { class: 'bxCardHead' }, nameBtn(a, el('span', { class: 'rwQuick' }, viewers(a), fv != null ? el('span', { title: STAT[fk][2] }, MCH.icon('people'), ' ' + short(fv)) : '')), endBtn(a), chatBtn(a), ks.length ? toggle : ''));
       if (open && ks.length) r.append(el('div', { class: 'bxGrid three' }, ...ks.map((k) => stat(a, k))), tikFoot(a));
       return r;
     });
@@ -266,7 +282,7 @@
     const accts = real(), t = totals();
     for (const a of accounts) if (a.platform === 'twitch') pollTwitch(a);
     const kind = BUILD[settings.boxLayout] ? settings.boxLayout : 'boxes';
-    const key = JSON.stringify([kind, wide(), settings.boxHide, settings.boxPick, settings.boxOpen, Math.floor(Date.now() / 60000), t, accts.map((a) => [a.id, label(a), a.status, a.note, a.viewers, a.off, a.link, cfgOf(a), keysFor(a).map((k) => value(a, k)), a.live && a.live.top])]);
+    const key = JSON.stringify([kind, wide(), settings.boxHide, settings.boxPick, settings.boxOpen, Math.floor(Date.now() / 60000), t, accts.map((a) => [a.id, label(a), a.status, a.note, a.viewers, a.off, a.link, cfgOf(a), keysFor(a).map((k) => value(a, k)), a.live && a.live.top, endKey(a)]), settings.endButtons, settings.confirmLive]);
     if (key === last && !force) return;
     last = key;
     const f = document.activeElement && $('top').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') || document.activeElement.title : null;

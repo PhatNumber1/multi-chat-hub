@@ -2,14 +2,14 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.15.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.16.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.15.0.exe` from the Releases page and follow the steps.
+2. Run `MultiChatHub-Setup-0.16.0.exe` from the Releases page and follow the steps.
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again to update or uninstall. It is not signed yet, so Windows may show a warning.
@@ -116,6 +116,8 @@ The Go Live button controls OBS itself: its stream, recording, replay buffer and
 - **Raid Random settings** (Settings > Go Live, Raid and Ads > Raid Random): a viewer range or close to yours, a follower range, category and language (only yours, yours first, or any), how long they have been live, skip mature streams, don't repeat a raid for 7 or 30 days, random or closest to your size, a **Try these first** list and a **Never raid** list.
 - **Raid speed:** a goodbye countdown before the raid starts (up to 1 minute), a **Raid Now on Twitch** button, and how soon your stream ends after the raid. Twitch holds every raid for up to 90 seconds and lets no app skip that; the button opens your Twitch chat, where Twitch's own Raid Now sends it at once.
 - **Today's numbers** under your accounts are chosen in Settings > Numbers.
+- **Raid history:** everyone you raided, newest first, with their picture, how many viewers you sent, how many they had, their category, and whether it went through, was cancelled or was not accepted. Totals at the top, Raided / Not raided, search, and a menu on each to open their page, add them to Try these first or Never raid, or copy the name. Open it from the Activity tab, the Raid Random settings or right after a raid. The last 500 raids stay on this PC; raids you start on Twitch itself are added while the dock is open.
+- **End buttons:** each live account has a small red **End**. It asks "End? Yes / No" in the same row (or ends at once if "Ask before starting or ending one stream" is off) and stops only that account's OBS stream. Which stream each account ends is found from the stream's name and can be changed in Settings > Go Live, Raid and Ads > End buttons.
 - **Ads** (Settings > Go Live, Raid and Ads): a length slider for ads you run yourself, your next automatic ad with snoozes left, and Snooze. Twitch's own ad schedule is changed in its Creator Dashboard.
 - **TikTok Go Live** in your Start menu puts a new TikTok stream key into Aitum Stream Suite and goes live.
 

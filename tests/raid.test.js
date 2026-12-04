@@ -281,3 +281,21 @@ test('your settings: a channel raided in the last days is skipped', async () => 
   await w.r.find();
   assert.equal(w.r.info.target.user_id, 'a'); // only the last raid (b) is skipped
 });
+
+test('raid history keeps who, how many you sent, and refusals', async () => {
+  const w = setup({ live: [ch('a', 22, { game_name: 'Chess' })] });
+  await w.r.find();
+  await w.r.go('a');
+  w.r.onRaid({ from_broadcaster_user_id: 'me', to_broadcaster_user_id: 'a', to_broadcaster_user_name: 'A', viewers: 31 });
+  const last = w.saved.at(-1);
+  assert.equal(last.result, 'confirmed');
+  assert.equal(last.name, 'A');
+  assert.equal(last.sent, 31);
+  assert.equal(last.game, 'Chess');
+  assert.equal(w.saved.filter((r) => r.id === 'a').length, 1);
+  const v = setup({ live: [ch('a', 22), ch('b', 23)] });
+  v.raidError = { status: 400 };
+  await v.r.find();
+  await v.r.go(v.r.info.target.user_id);
+  assert.equal(v.saved[0].result, 'refused');
+});
