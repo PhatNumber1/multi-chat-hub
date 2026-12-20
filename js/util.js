@@ -80,8 +80,11 @@
     tiktok: 'M8.5 1H11c.2 1.9 1.4 3.2 3.2 3.4v2.4c-1.2 0-2.3-.4-3.2-1v4.7A4.4 4.4 0 1 1 6.6 6.1c.3 0 .5 0 .8.1v2.5a2 2 0 1 0 1.2 1.8V1z',
     youtube: 'M2.5 3h11A1.5 1.5 0 0 1 15 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 11.5v-7A1.5 1.5 0 0 1 2.5 3zM6.5 5.5v5l4-2.5z',
     kick: 'M2 1h4v4h1V3.5h1.5V1H14v5h-2v1.5h-1v1h1V10h2v5H8.5v-2.5H7V11H6v4H2z',
+    facebook: 'M9.2 15V9.3h1.9l.3-2.3H9.2V5.6c0-.7.2-1.1 1.1-1.1h1.2V2.4c-.2 0-.9-.1-1.7-.1-1.7 0-2.9 1-2.9 3v1.7H5v2.3h1.9V15z',
+    instagram: 'M4.5 1h7A3.5 3.5 0 0 1 15 4.5v7a3.5 3.5 0 0 1-3.5 3.5h-7A3.5 3.5 0 0 1 1 11.5v-7A3.5 3.5 0 0 1 4.5 1zm0 1.5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM8 4.8a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4zm0 1.5a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zm3.8-2.9a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6z',
+    rumble: 'M4 3.2C4 1.9 5.4 1.1 6.6 1.8l6.3 4c1.5.9 1.5 3.1 0 4l-6.3 4c-1.2.7-2.6-.1-2.6-1.4zm2.6 2.2v5.2L10.7 8z',
   };
-  const LETTERS = { instagram: 'IG', facebook: 'FB', rumble: 'RU', trovo: 'TR', x: 'X', other: '↗' };
+  const LETTERS = { x: 'X', other: '↗' };
   MCH.logo = function (platform) {
     if (!LOGOS[platform]) return MCH.el('span', { class: 'pf', 'aria-hidden': 'true' }, LETTERS[platform] || '?');
     const s = MCH.svg('0 0 16 16', 'logo ' + platform, { d: LOGOS[platform], 'fill-rule': 'evenodd' });

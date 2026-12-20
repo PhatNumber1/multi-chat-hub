@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multi Chat Hub</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src https://static-cdn.jtvnw.net https://files.kick.com https://ext.cdn.kick.com; connect-src ws://127.0.0.1:* https://id.twitch.tv https://api.twitch.tv wss://eventsub.wss.twitch.tv https://kick.com wss://ws-us2.pusher.com https://www.googleapis.com https://api.streamelements.com https://tiktok.eulerstream.com wss://ws.eulerstream.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src https://static-cdn.jtvnw.net https://*.fbcdn.net https://files.kick.com https://ext.cdn.kick.com https://images.kick.com https://stream.kick.com https://i.ytimg.com https://yt3.ggpht.com https://yt4.ggpht.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com; connect-src ws://127.0.0.1:* http://127.0.0.1:47823 https://graph.facebook.com https://rumble.com https://id.twitch.tv https://api.twitch.tv wss://eventsub.wss.twitch.tv https://kick.com wss://ws-us2.pusher.com https://www.googleapis.com https://api.streamelements.com https://tiktok.eulerstream.com wss://ws.eulerstream.com; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="css/dock.css">
 </head>
 <body>
@@ -35,6 +35,7 @@
 <nav id="tabs" aria-label="Pages">
   <button id="tabChat" type="button" class="tab" title="Chat" aria-label="Chat"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8 8 0 0 1-8 8H4.5l1.7-3.3A8 8 0 1 1 21 11.5z"/></svg><span>Chat</span></button>
   <button id="tabActivity" type="button" class="tab" title="Activity" aria-label="Activity"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></svg><span>Activity</span><b id="activityCount"></b></button>
+  <button id="tabLive" type="button" class="tab" title="Live now" aria-label="Live now"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg><span>Live now</span><b id="liveCount"></b></button>
   <button id="tabStream" type="button" class="tab" title="Stream info" aria-label="Stream info"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg><span>Stream</span></button>
   <button id="tabCommands" type="button" class="tab" title="Commands" aria-label="Commands"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v10M8 19v.1M14 8h6M14 13h6M14 18h4"/></svg><span>Commands</span></button>
   <button id="mod" type="button" class="tab" title="Quick actions" aria-label="Quick actions"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.5v6c0 4.7-3.2 8.3-8 10-4.8-1.7-8-5.3-8-10v-6z"/></svg><span>Actions</span></button>
@@ -100,6 +101,7 @@
 <script src="js/stream.js"></script>
 <script src="js/commands.js"></script>
 <script src="js/raid.js"></script>
+<script src="js/watch.js"></script>
 <script src="js/boxes.js"></script>
 <script src="js/shop.js"></script>
 <script src="js/send.js"></script>

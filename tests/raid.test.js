@@ -299,3 +299,12 @@ test('raid history keeps who, how many you sent, and refusals', async () => {
   await v.r.go(v.r.info.target.user_id);
   assert.equal(v.saved[0].result, 'refused');
 });
+
+test('TikTok Go Live can start several accounts after one countdown', () => {
+  const read = ctx.MCH.readGoLive, v = { id: 'a'.repeat(32), at: 1000000, outputs: ['TikTok 1', 'main', 'TikTok 1'], count: 5 };
+  assert.deepEqual(JSON.parse(JSON.stringify(read(v, 1000500, ''))), { outputs: ['TikTok 1', 'main'], count: 5 });
+  assert.equal(accept(v, 1000500, ''), 'TikTok 1');
+  assert.equal(read({ ...v, count: 99 }, 1000500, '').count, 15);
+  assert.equal(read({ ...v, count: 0 }, 1000500, '').count, 0);
+  for (const bad of [{ ...v, outputs: [] }, { ...v, outputs: ['ok', 5] }, { ...v, outputs: Array(9).fill('x').map((x, i) => x + i) }]) assert.equal(read(bad, 1000500, ''), null);
+});

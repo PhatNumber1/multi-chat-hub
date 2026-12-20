@@ -101,7 +101,7 @@ test('accounts are kept when good, and dropped or repaired when not', () => {
   const s = L.sanitize({ accounts: [
     { id: 'a1', platform: 'kick', channel: 'someone', nick: '  Main  ', every: 999, color: 'red', chat: false, token: 'no' },
     { id: 'a1', platform: 'kick', channel: 'same id' }, { id: '../x', platform: 'kick' }, { id: 'a2', platform: 'nope' }, null, 'x',
-    { id: 'a3', platform: 'instagram', channel: 'javascript:alert(1)' }, { id: 'a4', platform: 'other', channel: 'https://example.com/chat' },
+    { id: 'a3', platform: 'x', channel: 'javascript:alert(1)' }, { id: 'a4', platform: 'other', channel: 'https://example.com/chat' },
   ] });
   assert.deepEqual(plain(s.accounts.map((a) => a.id)), ['a1', 'a4']);
   const a = s.accounts[0];

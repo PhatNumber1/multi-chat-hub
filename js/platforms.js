@@ -1,7 +1,7 @@
 (function () {
   'use strict';
-  // Read-only chat from Kick, YouTube and TikTok, plus plain links for platforms
-  // whose chat cannot be read from inside OBS. Each class looks the same to the
+  // Read-only chat from Kick, YouTube, TikTok, Facebook, Instagram and Rumble, plus plain
+  // links for platforms whose chat cannot be read from inside OBS. Each class looks the same to the
   // dock as TwitchAccount: start, stop, status, note, name, viewers.
 
   // "https://kick.com/Name", "@Name" or "Name" -> "Name"
@@ -456,6 +456,240 @@
     profileUrl(login) { return 'https://www.tiktok.com/@' + encodeURIComponent(login); }
   }
 
+  /* ---------- Facebook and Instagram: Meta's Graph API with the streamer's own token ---------- */
+
+  const GRAPH = 'https://graph.facebook.com/v21.0/';
+  class MetaError extends Error { constructor(status, code, msg) { super(msg); this.status = status; this.code = code; } }
+  async function graph(path, query, token) {
+    const r = await fetch(GRAPH + path + '?' + new URLSearchParams(Object.assign({}, query, { access_token: token })), { credentials: 'omit' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) { const e = j.error || {}; throw new MetaError(r.status, Number(e.code) || 0, String(e.message || 'Meta error ' + r.status)); }
+    return j;
+  }
+  const PAGE_FIELDS = 'id,name,username,access_token,instagram_business_account{id,username}';
+  const pageOf = (p, token) => ({ id: String(p.id), name: String(p.name || ''), username: String(p.username || ''), token: String(p.access_token || token), ig: p.instagram_business_account ? { id: String(p.instagram_business_account.id), username: String(p.instagram_business_account.username || '') } : null });
+  // The Pages a token can read, each with its own Page token. Works with a person's token or a Page's own token.
+  const pageCache = new Map();
+  async function metaPages(token) {
+    const hit = pageCache.get(token);
+    if (hit && Date.now() - hit.at < 600000) return hit.pages;
+    let pages;
+    try {
+      const j = await graph('me/accounts', { fields: PAGE_FIELDS, limit: 100 }, token);
+      pages = (j.data || []).map((p) => pageOf(p));
+    } catch (e) {
+      if (!(e instanceof MetaError) || e.code !== 100) throw e;
+      pages = [pageOf(await graph('me', { fields: PAGE_FIELDS.replace('access_token,', '') }, token), token)]; // a Page's own token
+    }
+    pageCache.set(token, { at: Date.now(), pages });
+    return pages;
+  }
+  const squash = (t) => String(t || '').toLowerCase().replace(/[\s._@-]/g, '');
+  function findPage(pages, platform, channel) {
+    const want = squash(channel);
+    if (platform === 'instagram') return pages.find((p) => p.ig && squash(p.ig.username) === want) || null;
+    return pages.find((p) => p.id === channel || squash(p.username) === want || squash(p.name) === want) || null;
+  }
+  function facebookMessage(x) {
+    const f = x.from || {}, name = String(f.name || 'Facebook user');
+    const pic = f.picture && f.picture.data && f.picture.data.url;
+    return { id: 'fb' + x.id, at: x.created_time, userId: String(f.id || name), login: name.toLowerCase(), name, avatar: /^https:\/\//.test(pic || '') ? pic : '', roles: [], parts: [{ text: String(x.message || '') }] };
+  }
+  function instagramMessage(x) {
+    const f = x.from || {}, name = String(x.username || f.username || 'instagram user');
+    return { id: 'ig' + x.id, at: x.timestamp, userId: String(f.id || name), login: name.toLowerCase(), name, roles: [], parts: [{ text: String(x.text || '') }] };
+  }
+
+  class MetaAccount extends Base {
+    // meta: { token, pages (saved Page tokens), keep(pages) }
+    constructor(cfg, emit, meta) {
+      super(cfg, emit);
+      this.meta = meta;
+      this.readOnly = INFO[cfg.platform].name + ' is read-only in this dock';
+      if (cfg.platform === 'instagram') this.noViewers = true; // Instagram does not share how many are watching
+    }
+    start() { this.emit('status', this); this.find(); }
+    trouble(e) {
+      if (this.stopped) return null;
+      if (e instanceof MetaError) {
+        if (e.code === 190) { this.setStatus('error', 'Meta did not accept the token. Make a new one (Help has the steps)'); return null; }
+        if ([4, 17, 32, 613, 80001, 80002].includes(e.code)) { this.setStatus('reconnecting', 'Meta asked the dock to slow down. Trying again in a minute'); return 60000; }
+        if (e.code === 10 || e.code === 200 || (e.code >= 200 && e.code < 300)) { this.setStatus('error', 'The token is missing a permission. ' + e.message); return 600000; }
+      }
+      this.setStatus('reconnecting', 'Cannot reach ' + INFO[this.platform].name + ', retrying');
+      return this.nextDelay();
+    }
+    async pages() {
+      try {
+        const p = await metaPages(this.meta.token);
+        if (p.length && this.meta.keep) this.meta.keep(p);
+        return p;
+      } catch (e) {
+        // A person's token runs out after 60 days, but the Page tokens made from it do not.
+        if (e instanceof MetaError && e.code === 190 && this.meta.pages && this.meta.pages.length) return this.meta.pages;
+        throw e;
+      }
+    }
+    async find() {
+      try {
+        const page = findPage(await this.pages(), this.platform, this.cfg.channel);
+        if (this.stopped) return;
+        if (!page) {
+          this.setStatus('error', this.platform === 'instagram' ? 'None of your Facebook Pages is linked to an Instagram professional account called ' + this.cfg.channel : 'The token cannot read a Facebook Page called ' + this.cfg.channel);
+          this.later('find', 600000, () => this.find());
+          return;
+        }
+        this.page = page;
+        this.name = this.platform === 'instagram' ? page.ig.username : page.name;
+        const live = this.platform === 'instagram'
+          ? ((await graph(page.ig.id + '/live_media', { fields: 'id,timestamp', limit: 1 }, page.token)).data || [])[0]
+          : ((await graph(page.id + '/live_videos', { broadcast_status: '["LIVE"]', fields: 'id,title,live_views,creation_time', limit: 1 }, page.token)).data || [])[0];
+        if (this.stopped) return;
+        this.backoff = 2000;
+        if (!live) { this.ended(); return; }
+        this.video = live.id;
+        this.startedAt = live.creation_time || live.timestamp || null;
+        if (live.title) this.info = { title: String(live.title) };
+        if (!this.noViewers) this.setViewers(Number(live.live_views) || 0);
+        this.first = true;
+        this.setStatus('ok', 'Connected, read-only');
+        if (!this.noViewers) this.later('views', 30000, () => this.poll());
+        this.read();
+      } catch (e) {
+        const wait = this.trouble(e);
+        if (wait != null) this.later('find', wait, () => this.find());
+      }
+    }
+    async poll() {
+      try {
+        const v = await graph(this.video, { fields: 'live_views,status' }, this.page.token);
+        if (this.stopped) return;
+        if (v.status && v.status !== 'LIVE') { this.ended(); return; }
+        this.setViewers(Number(v.live_views) || 0);
+      } catch { /* keep the last count */ }
+      this.later('views', 30000, () => this.poll());
+    }
+    ended() {
+      clearTimeout(this.timers.get('views'));
+      clearTimeout(this.timers.get('read'));
+      this.video = null;
+      this.setViewers(null);
+      this.setStatus('ok', 'Not live. Checks every minute');
+      this.later('find', 60000, () => this.find());
+    }
+    async read() {
+      try {
+        const ig = this.platform === 'instagram';
+        const j = ig
+          ? await graph(this.video + '/comments', { fields: 'id,text,username,timestamp,from{id,username}', limit: 50 }, this.page.token)
+          : await graph(this.video + '/comments', { fields: 'id,message,created_time,from{id,name,picture}', order: 'reverse_chronological', filter: 'stream', live_filter: 'no_filter', limit: 50 }, this.page.token);
+        if (this.stopped) return;
+        const at = (x) => Date.parse(ig ? x.timestamp : x.created_time) || 0;
+        let list = (j.data || []).slice().sort((a, b) => at(a) - at(b));
+        if (this.first) { list = list.slice(-20); this.first = false; }
+        for (const x of list) if (this.once(x.id)) this.message(ig ? instagramMessage(x) : facebookMessage(x));
+        this.backoff = 2000;
+        if (this.status !== 'ok') this.setStatus('ok', 'Connected, read-only');
+        this.later('read', ig ? 5000 : 3000, () => this.read());
+      } catch (e) {
+        if (this.stopped) return;
+        if (e instanceof MetaError && e.code === 100) { this.ended(); return; } // the live video is gone
+        const wait = this.trouble(e);
+        if (wait != null) this.later('read', wait, () => this.read());
+      }
+    }
+    profileUrl(login) { return this.platform === 'instagram' ? 'https://www.instagram.com/' + encodeURIComponent(login) : 'https://www.facebook.com/' + encodeURIComponent(login); }
+  }
+
+  /* ---------- Rumble: the streamer's own Live Stream API link ---------- */
+  // Rumble does not let a dock read it directly, so the small helper that setup
+  // installs reads it and hands it over. Reading it directly is tried first.
+
+  const RELAY = 'http://127.0.0.1:47823/rumble?key=';
+  // The key from what was pasted: the whole link or just the key.
+  function rumbleKey(text) {
+    const t = String(text || '').trim(), m = /[?&]key=([\w-]{8,200})/.exec(t);
+    const k = m ? m[1] : t;
+    return /^[\w-]{8,200}$/.test(k) ? k : null;
+  }
+  const rumbleId = (kind, x) => kind + '|' + String(x.username || x.purchased_by || x.user || '') + '|' + String(x.created_on || x.followed_on || x.subscribed_on || '') + '|' + String(x.text || x.total_gifts || '');
+  function rumbleMessage(x, rant) {
+    const name = String(x.username || 'rumble user'), badges = Array.isArray(x.badges) ? x.badges.map(String) : [], roles = [];
+    if (badges.includes('admin') || badges.includes('owner')) roles.push('broadcaster');
+    if (badges.includes('moderator')) roles.push('moderator');
+    return { id: rumbleId(rant ? 'r' : 'm', x), at: x.created_on, userId: name, login: name.toLowerCase(), name, roles, parts: [{ text: String(x.text || '') }] };
+  }
+  class RumbleAccount extends Base {
+    constructor(cfg, emit, key) { super(cfg, emit); this.key = rumbleKey(key); this.readOnly = 'Rumble is read-only in this dock'; this.via = null; this.first = true; }
+    start() { this.emit('status', this); if (!this.key) this.setStatus('error', 'That is not a Rumble Live Stream API link'); else this.read(); }
+    async get() {
+      const direct = 'https://rumble.com/-livestream-api/get-data?key=' + encodeURIComponent(this.key);
+      const ways = this.via ? [this.via] : ['direct', 'helper'];
+      let last;
+      for (const w of ways) {
+        try {
+          const r = await fetch(w === 'direct' ? direct : RELAY + encodeURIComponent(this.key), { credentials: 'omit', cache: 'no-store' });
+          if (r.status === 403 || r.status === 401) { const e = new Error('refused'); e.refused = true; throw e; }
+          if (r.status === 429) { const e = new Error('slow'); e.slow = true; throw e; }
+          if (!r.ok) throw new Error('Rumble error ' + r.status);
+          const j = await r.json();
+          this.via = w;
+          return j;
+        } catch (e) { last = e; if (e.refused || e.slow) throw e; }
+      }
+      this.via = null;
+      last = new Error('blocked');
+      last.blocked = true;
+      throw last;
+    }
+    async read() {
+      try {
+        const j = await this.get();
+        if (this.stopped) return;
+        this.take(j);
+        this.backoff = 2000;
+        this.later('read', this.live ? 4000 : 15000, () => this.read());
+      } catch (e) {
+        if (this.stopped) return;
+        if (e.refused) { this.setStatus('error', 'Rumble did not accept the link. Make a new one in Rumble’s Live Stream API page'); this.later('read', 600000, () => this.read()); return; }
+        if (e.slow) { this.setStatus('reconnecting', 'Rumble asked the dock to slow down. Trying again in a minute'); this.later('read', 60000, () => this.read()); return; }
+        if (e.blocked) { this.setStatus('error', 'Rumble needs the Multi Chat Hub helper. Run setup again (Update) to turn it back on'); this.later('read', 30000, () => this.read()); return; }
+        this.setStatus('reconnecting', 'Cannot reach Rumble, retrying');
+        this.later('read', this.nextDelay(), () => this.read());
+      }
+    }
+    take(j) {
+      if (j.username || j.channel_name) this.name = String(j.channel_name || j.username);
+      const live = (Array.isArray(j.livestreams) ? j.livestreams : []).find((s) => s && s.is_live) || null;
+      this.live = !!live;
+      if (live) {
+        if (!this.startedAt) this.startedAt = live.created_on || null;
+        if (live.title) this.info = { title: String(live.title) };
+        this.setViewers(Number(live.watching_now) || 0);
+      } else { this.setViewers(null); this.startedAt = null; }
+      const seed = this.first;
+      this.first = false;
+      const core = MCH.activityCore;
+      const fresh = (kind, list) => (Array.isArray(list) ? list : []).filter((x) => x && this.once(rumbleId(kind, x)) && !seed);
+      const ago = (list) => (Array.isArray(list) ? list : []).slice().sort((a, b) => (Date.parse(a.created_on || a.followed_on || a.subscribed_on) || 0) - (Date.parse(b.created_on || b.followed_on || b.subscribed_on) || 0));
+      for (const x of fresh('f', ago((j.followers || {}).recent_followers))) this.activity(core && core.fromRumble('follow', x));
+      for (const x of fresh('s', ago((j.subscribers || {}).recent_subscribers))) this.activity(core && core.fromRumble('sub', x));
+      for (const x of fresh('g', ago((j.gifted_subs || {}).recent_gifted_subs))) this.activity(core && core.fromRumble('gifted', x));
+      const chat = (live && live.chat) || {};
+      // Rants also show up as chat lines, so a Rant marks its chat line as seen.
+      for (const x of ago(chat.recent_rants)) {
+        this.once(rumbleId('m', x));
+        if (this.once(rumbleId('r', x)) && !seed) { this.activity(core && core.fromRumble('rant', x)); this.message(rumbleMessage(x, true)); }
+      }
+      let msgs = ago(chat.recent_messages).filter((x) => this.once(rumbleId('m', x)));
+      if (seed) msgs = msgs.slice(-20);
+      for (const x of msgs) this.message(rumbleMessage(x));
+      const fine = this.via === 'helper' ? 'Connected through the helper, read-only' : 'Connected, read-only';
+      this.setStatus('ok', live ? fine : 'Not live. Checks every 15 seconds');
+    }
+    profileUrl(login) { return 'https://rumble.com/user/' + encodeURIComponent(login); }
+  }
+
   /* ---------- the list of platforms ---------- */
 
   // kind: signin, key, open (no sign-in needed) or link (opens the page, no chat).
@@ -464,11 +698,10 @@
     youtube: { kind: 'key', name: 'YouTube', note: 'Chat and viewers, read-only. Needs your free key', ask: 'Channel @handle, channel ID or stream link', key: 'YouTube API key', get: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com', how: 'Make a free key in Google Cloud with YouTube Data API v3 turned on.' },
     kick: { kind: 'open', name: 'Kick', note: 'Chat and viewers, read-only. No sign-in', ask: 'Kick channel name' },
     tiktok: { kind: 'key', name: 'TikTok', note: 'Chat and viewers, read-only. Needs your free key', ask: 'TikTok username', key: 'Euler Stream API key', get: 'https://www.eulerstream.com', how: 'Make a free key at Euler Stream. It is an unofficial service.' },
-    instagram: { kind: 'link', name: 'Instagram', note: 'Link only. Instagram sends live chat only to approved servers', url: 'https://www.instagram.com/' },
-    facebook: { kind: 'link', name: 'Facebook', note: 'Link only. Facebook needs an app approved by Meta', url: 'https://www.facebook.com/' },
-    rumble: { kind: 'link', name: 'Rumble', note: 'Link only. Rumble does not let OBS docks read its chat', url: 'https://rumble.com/c/' },
-    trovo: { kind: 'link', name: 'Trovo', note: 'Link only for now', url: 'https://trovo.live/s/' },
-    x: { kind: 'link', name: 'X', note: 'Link only for now', url: 'https://x.com/' },
+    facebook: { kind: 'key', keyAs: 'meta', name: 'Facebook', note: 'Comments and viewers from your Facebook Page, read-only. Needs your free Meta token', ask: 'Facebook Page name or link', key: 'Meta token', get: 'https://developers.facebook.com/tools/explorer/', how: 'Make a free Meta app, then copy a token from Graph API Explorer. Help has every step.' },
+    instagram: { kind: 'key', keyAs: 'meta', name: 'Instagram', note: 'Live comments, read-only. Needs a professional account linked to a Facebook Page, and your free Meta token', ask: 'Instagram username', key: 'Meta token', get: 'https://developers.facebook.com/tools/explorer/', how: 'The same token as Facebook. Help has every step.' },
+    rumble: { kind: 'key', name: 'Rumble', note: 'Chat, Rants, follows and subs, read-only. Needs your Rumble Live Stream API link', ask: 'Rumble channel name', key: 'Live Stream API link', get: 'https://rumble.com/account/livestream-api', how: 'On Rumble open Account, then Live Stream API, make a key and copy its link.' },
+    x: { kind: 'link', name: 'X', note: 'Link only. X does not let apps read live chat', url: 'https://x.com/' },
     other: { kind: 'link', name: 'Other', note: 'Any page, such as a pop-out chat', url: '' },
   };
   function linkUrl(platform, text) {
@@ -482,7 +715,8 @@
     if (INFO[platform].kind === 'link') return linkUrl(platform, text);
     if (platform === 'youtube') { const t = youtubeTarget(text); return t && (t.video ? 'https://youtu.be/' + t.video : t.channel || t.handle); }
     const h = handle(text);
-    return (platform === 'kick' ? /^[\w-]{1,40}$/ : /^[\w.]{1,40}$/).test(h) ? h : null;
+    if (platform === 'facebook') { const n = String(text || '').trim(); return /^https?:\/\//i.test(n) ? (/^[\w.-]{1,60}$/.test(h) ? h : null) : /^[^\s/][^/]{0,74}$/.test(n.replace(/^@/, '')) ? n.replace(/^@/, '') : null; }
+    return (platform === 'kick' || platform === 'rumble' ? /^[\w-]{1,40}$/ : /^[\w.]{1,40}$/).test(h) ? h : null;
   }
   // Stands in for an account that cannot connect yet, or has no chat.
   class StillAccount {
@@ -494,5 +728,5 @@
     stop() {}
   }
 
-  MCH.platforms = { INFO, KickAccount, YouTubeAccount, TikTokAccount, StillAccount, handle, youtubeTarget, kickMessage, kickPin, youtubeMessage, tiktokMessage, tiktokViewers, tiktokProfile, youtubeHours, linkUrl, clean };
+  MCH.platforms = { INFO, KickAccount, YouTubeAccount, TikTokAccount, MetaAccount, RumbleAccount, StillAccount, metaPages, findPage, facebookMessage, instagramMessage, rumbleKey, rumbleMessage, handle, youtubeTarget, kickMessage, kickPin, youtubeMessage, tiktokMessage, tiktokViewers, tiktokProfile, youtubeHours, linkUrl, clean };
 })();

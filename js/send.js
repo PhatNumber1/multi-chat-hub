@@ -234,7 +234,7 @@
     if (e.isComposing) return;
     if (e.key === 'ArrowUp' && (at >= 0 || !box.value) && at + 1 < sent.length) { e.preventDefault(); box.value = sent[++at]; } else if (e.key === 'ArrowDown' && at >= 0) { e.preventDefault(); box.value = --at >= 0 ? sent[at] : ''; } else if (e.key === 'Escape' && list.hidden) { if (answering) reply(null); else { box.value = ''; at = -1; } }
   });
-  MCH.send = { draw, reply, focus: () => box.focus() };
+  MCH.send = { draw, reply, focus: () => box.focus(), mention: (n) => { box.value = (box.value.trim() ? box.value.trimEnd() + ' ' : '') + '@' + n + ' '; box.focus(); } };
   MCH.app.applyLook();
   setInterval(() => { draw(); drawCoins(); }, 1000);
   drawCoins();

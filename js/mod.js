@@ -319,7 +319,7 @@
       b.setAttribute('aria-pressed', String(x === a));
       return b;
     })));
-    if (!a.demo && a.scopes && MCH.twitch.SCOPES.split(' ').some((sc) => !a.can(sc))) kids.push(el('p', { class: 'warn' }, 'This sign-in is from an older version. In Settings, sign out and sign in again to use the greyed-out actions.'));
+    if (!a.demo && a.scopes && MCH.twitch.SCOPES.split(' ').some((sc) => sc !== 'user:read:follows' && !a.can(sc))) kids.push(el('p', { class: 'warn' }, 'This sign-in is from an older version. In Settings, sign out and sign in again to use the greyed-out actions.'));
     if (problem) kids.push(el('p', { class: 'warn' }, problem));
     const chip = (k, t) => { const b = el('button', { type: 'button', class: 'qaChip' + (kind === k ? ' sel' : ''), on: { click: () => { kind = k; draw(); } } }, t); b.setAttribute('aria-pressed', String(kind === k)); return b; };
     const box = el('input', { type: 'search', class: 'qaFind', placeholder: 'Search quick actions', value: find, 'aria-label': 'Search quick actions', spellcheck: false });

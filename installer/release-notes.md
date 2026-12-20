@@ -7,6 +7,25 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.19.2:
+
+- **Live now tab:** who is live right now, with their viewer count, how long they have been live, title and game. Everyone you follow on Twitch shows up by itself; add anyone on Twitch, Kick, YouTube or TikTok with **Choose who**. Tabs for each platform, and Everyone, Following or My list. Click a stream to **Watch** it in its own small window (never on your stream), open their page, raid, shout out, pin them to the top or hide them.
+- **Watch list beside chat:** everyone who is live as a slim column of pictures with viewer counts, biggest first. Click someone for what they are streaming. ⇔ makes it wide with names, « hides it. Left or right side in Settings > Layout and tabs > Live now.
+- **Bigger profile pictures:** click a picture in chat to see it big, with their name, platform and messages today, plus Open profile, @ Mention, Copy name and Their messages.
+- Seeing who you follow on Twitch needs **one new Twitch sign-in** (sign out and in again in Settings > Accounts).
+- Demo chat shows made-up live streams so you can try it all.
+- **New guided setup:** the steps are listed down the side. Add your accounts one at a time (Twitch, TikTok, Kick, YouTube, Facebook, Instagram, Rumble, X or any link), even two of the same, then put them in order and pick a theme, the top layout, and Chat and Activity side by side or in tabs, with a live preview. Open OBS and it is all there.
+- **TikTok Go Live for several accounts:** each TikTok account gets its own card and **its own Live Center window**, so signing in to one never links to the other. Tick who goes live today, copy each key, and the dock starts all of them after one countdown. Each account streams to an Aitum output **or OBS's own stream** (no Aitum needed), and OBS's own stream takes a new key while OBS stays open. Options: Edge or Chrome, countdown length, go live by itself or just save the keys, and open OBS. TikTok accounts added in setup show up there.
+- **Cleaner Activity bar:** a tab for each platform with its count, the main kinds as chips (the rest under More), and a summary line with Show all. Tools moved next to the search.
+- **Sounds for each kind and each platform:** the speaker button opens Sounds: turn each kind on or off, pick its tone (8 of them) and volume, for all platforms or just one. Also in Settings > Activity > Sound.
+- **Facebook:** comments and viewers from your Facebook Page, right in the chat.
+- **Instagram:** live comments from a professional account. Instagram does not share its viewer count or Badges.
+- Both use one free token from your own Meta app. **Help > 6. Add Facebook and Instagram** has every step with links. The dock keeps your Page's own token, so it keeps working after the 60 days are up.
+- **Rumble:** chat, Rants, follows, subs and gifted subs, with Rants and follows in Activity. Paste the link from Rumble's Live Stream API page.
+- Rumble does not let OBS docks read it, so setup now installs a **tiny helper** that reads it for the dock. It starts with Windows, has no window, listens only on this PC, refuses websites, and only ever reads Rumble's Live Stream API. Uninstall removes it.
+- Facebook, Instagram and Rumble boxes from before turn into real connections once you add the token or link.
+- **Trovo is gone:** it shut down its live streaming in June 2026.
+
 New in 0.18.0:
 
 - **New setup:** a progress bar while it installs. First time setup then shows **Your accounts**: sign in to Twitch with a code at twitch.tv/activate (no password in the installer), and type your TikTok, Kick and YouTube names and keys. Open OBS and they are already there. Each one can be skipped. Updates just show the bar and finish, keeping every account.

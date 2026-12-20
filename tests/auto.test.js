@@ -36,3 +36,17 @@ test('a wrong key, a changed file or a bad value opens nothing', async () => {
   for (const v of [{ port: 0, password: 'x' }, { port: '4455', password: 'x' }, { port: 4455 }, null, 'x']) assert.equal(await unlock(hex, lock(key, v)), null);
   for (const v of [{}, { box: '!!', tag: '!!' }, { box: '', tag: '' }]) assert.equal(await unlock(hex, v), null);
 });
+
+test('setup 0.19.1 hands over every account in order, the keys and the style', async () => {
+  const tw = { clientId: 'c', access: 'a', refresh: 'r', name: 'PhatNumber1' };
+  const v = { twitch: [tw], list: [{ ...tw, p: 'twitch' }, { p: 'tiktok', name: 'PhatNumber2' }, { p: 'rumble', name: 'me' }, { p: 'nope', name: 'x' }, { p: 'kick', name: '' }, { p: 'twitch', name: 'no token' }],
+    keys: { tiktok: ' abc12345 ', meta: 'm'.repeat(20), bad: 'x', youtube: 5 }, look: { theme: 'galaxy', layout: 'rows', split: false } };
+  const o = JSON.parse(JSON.stringify(await ctx.MCH.unlockAccounts(hex, lock(key, v))));
+  assert.deepEqual(o.list.map((a) => a.p + ':' + a.name), ['twitch:PhatNumber1', 'tiktok:PhatNumber2', 'rumble:me']);
+  assert.deepEqual(o.keys, { tiktok: 'abc12345', meta: 'm'.repeat(20) });
+  assert.deepEqual(o.look, { theme: 'galaxy', layout: 'rows', split: false });
+  assert.equal(o.twitch.length, 1);
+  const old = JSON.parse(JSON.stringify(await ctx.MCH.unlockAccounts(hex, lock(key, { twitch: [], tiktok: 'a', kick: 'b', look: null }))));
+  assert.equal(old.list, undefined);
+  assert.equal(old.tiktok, 'a');
+});

@@ -268,7 +268,7 @@
     const isMod = m.roles.includes('moderator') || m.roles.includes('lead_moderator');
     const row = el('div', { class: 'line' + (m.filtered ? ' filtered' : '') + (m.event ? ' event' : '') + (isMod ? ' isMod' : '') + (m.removed ? ' removed' : '') },
       m.replyTo ? el('div', { class: 'reply' }, MCH.icon('bubble'), 'Replying to ', mention('@' + m.replyTo.name), ': ' + m.replyTo.text) : null,
-      el('time', { title: MCH.time12(m.at) }, MCH.timeChat(m.at) + ' '), logo(m.account.platform), avatar(m), badges(m),
+      el('time', { title: MCH.time12(m.at) }, MCH.timeChat(m.at) + ' '), logo(m.account.platform), picButton(m), badges(m),
       m.event ? MCH.icon(m.event) : '', name, el('span', { class: 'colon' }, m.event ? ' ' : ': '), body);
     if (m.id && typeof m.account.say === 'function' && !m.account.readOnly) {
       const r = el('button', { type: 'button', class: 'replyBtn', title: 'Reply to ' + m.name, 'aria-label': 'Reply to ' + m.name, tabIndex: -1, on: { click: (e) => { e.stopPropagation(); MCH.send.reply(m); } } }, MCH.icon('reply'));
@@ -332,6 +332,46 @@
     const url = picOf(m);
     if (!url) return letterPic(m);
     return el('img', { class: 'av', alt: '', loading: 'lazy', src: url, on: { error: (e) => e.target.replaceWith(letterPic(m)) } });
+  }
+
+  // Click a picture to see it big: who it is, and a few quick buttons.
+  function picButton(m) {
+    return el('button', { type: 'button', class: 'avBtn', title: 'See ' + m.name + '’s picture', 'aria-label': 'See ' + m.name + '’s picture', tabIndex: -1, on: { click: (e) => { e.stopPropagation(); showPic(m, e.currentTarget); } } }, avatar(m));
+  }
+  let bigPicSize = 'big';
+  function showPic(m, from) {
+    const old = document.getElementById('picPop');
+    if (old) old.remove();
+    let url = picOf(m);
+    if (url) url = url.replace('-70x70.', '-300x300.').replace(/=s\d{2,3}(-|$)/, '=s300$1');
+    const letter = () => { const s = el('span', { class: 'ppImg letter', 'aria-hidden': 'true' }, (String(m.name || '?').trim().match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase()); s.style.background = 'color-mix(in srgb, ' + nameColor(m) + ' 45%, var(--plain))'; return s; };
+    const pic = url ? el('img', { class: 'ppImg', alt: m.name + '’s profile picture', src: url, on: { error: (e) => e.target.replaceWith(letter()) } }) : letter();
+    const day = new Date(); day.setHours(0, 0, 0, 0);
+    const same = (x) => x.account.platform === m.account.platform && (m.userId ? x.userId === m.userId : x.login === m.login);
+    const today = log.filter((x) => same(x) && !x.event && +new Date(x.at) >= +day).length;
+    const close = () => { pop.remove(); document.removeEventListener('keydown', esc); if (from && from.isConnected) from.focus(); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    const btn = (t, fn) => el('button', { type: 'button', on: { click: () => { close(); fn(); } } }, t);
+    const sizes = el('div', { class: 'ppSizes', role: 'group', 'aria-label': 'Picture size' }, ...[['small', 'Small'], ['big', 'Big'], ['full', 'Full']].map(([v, t]) => {
+      const b = el('button', { type: 'button', class: bigPicSize === v ? 'on' : '', on: { click: () => { bigPicSize = v; card.dataset.size = v; sizes.querySelectorAll('button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); } } }, t);
+      b.setAttribute('aria-pressed', String(bigPicSize === v));
+      return b;
+    }));
+    const acts = [];
+    if (typeof m.account.profileUrl === 'function') acts.push(btn('Open profile', () => window.open(m.account.profileUrl(m.login), '_blank', 'noopener')));
+    if (MCH.send && MCH.send.mention && typeof m.account.say === 'function' && !m.account.readOnly) acts.push(btn('@ Mention', () => MCH.send.mention(m.name)));
+    acts.push(btn('Copy name', () => navigator.clipboard.writeText(m.name).then(() => toast('Copied ' + m.name), () => toast('Could not copy'))));
+    acts.push(btn('Their messages', () => searchFor('from:' + m.login)));
+    if (MCH.card && m.account.platform === 'twitch') acts.push(btn('More', () => MCH.card.open(m)));
+    const shut = el('button', { type: 'button', class: 'ppClose', 'aria-label': 'Close', on: { click: close } }, '✕');
+    const card = el('div', { class: 'ppCard', role: 'dialog', 'aria-label': m.name, 'data-size': bigPicSize },
+      shut, pic, sizes, el('div', { class: 'ppName' }, m.name, m.name.toLowerCase() !== m.login ? el('small', {}, ' (' + m.login + ')') : ''),
+      el('div', { class: 'ppMeta' }, logo(m.account.platform), ' ', MCH.look.platforms[m.account.platform] || m.account.platform, ' · ', today === 1 ? '1 message today' : today + ' messages today'),
+      el('div', { class: 'ppActs' }, ...acts));
+    const pop = el('div', { id: 'picPop', on: { click: (e) => { if (e.target === pop) close(); } } }, card);
+    document.body.append(pop);
+    document.addEventListener('keydown', esc);
+    shut.focus();
   }
 
   // The text of a message: emotes, mentions, cheers and links.
@@ -731,18 +771,19 @@
   function openPanel(sect) { if (MCH.mod) MCH.mod.close(); group = sect ? SECTION_GROUP[sect] || null : null; if (sect) openSections.add(sect); findText = ''; page = null; setTab('chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); }
   // t: the tab this page belongs to, if any
   function openPage(fn, t) { if (MCH.mod) MCH.mod.close(); page = fn; setTab(t || 'chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); }
-  function closePanel() { panel.hidden = true; page = null; if (['stream', 'commands'].includes(tab)) setTab('chat'); }
+  function closePanel() { panel.hidden = true; page = null; if (MCH.watch) MCH.watch.close(); if (['stream', 'commands', 'live'].includes(tab)) setTab('chat'); }
+  const pageIs = (t) => !panel.hidden && !!page && tab === t;
   /* tabs: Chat and Activity share the chat area; the others are pages below the tabs */
-  const TABS = { chat: 'tabChat', activity: 'tabActivity', stream: 'tabStream', commands: 'tabCommands', mod: 'mod' };
+  const TABS = { chat: 'tabChat', activity: 'tabActivity', live: 'tabLive', stream: 'tabStream', commands: 'tabCommands', mod: 'mod' };
   let tab = 'chat';
   // The tab row as chosen in Settings: order, names, icons or words, top or bottom.
-  const TAB_INFO = { chat: 'Chat', activity: 'Activity', stream: 'Stream', commands: 'Commands', mod: 'Actions' };
+  const TAB_INFO = { chat: 'Chat', activity: 'Activity', live: 'Live now', stream: 'Stream', commands: 'Commands', mod: 'Actions' };
   function arrangeTabs() {
     const T = settings.tabs, nav = $('tabs');
     for (const k of T.order) {
       const b = $(TABS[k]), name = T.names[k] || TAB_INFO[k];
       nav.append(b);
-      b.hidden = k !== 'chat' && T.hide.includes(k);
+      b.hidden = k !== 'chat' && (T.hide.includes(k) || (k === 'live' && !settings.watchOn));
       b.querySelector('span').textContent = name;
       b.title = name;
       b.setAttribute('aria-label', name);
@@ -841,7 +882,7 @@
   // Tab pages start under the tabs when there is room, so the tabs stay in reach.
   function place() {
     const b = $('tabs').getBoundingClientRect().bottom, room = innerHeight - b > 280 && !settings.clean ? b : 0;
-    panel.style.top = ['stream', 'commands'].includes(tab) ? room + 'px' : '';
+    panel.style.top = ['stream', 'commands', 'live'].includes(tab) ? room + 'px' : '';
     $('modPage').style.top = room + 'px';
   }
   for (const t of ['chat', 'activity']) $(TABS[t]).addEventListener('click', () => { closePanel(); if (MCH.mod) MCH.mod.close(); if (MCH.card) MCH.card.close(); setTab(t); });
@@ -876,7 +917,7 @@
   ];
   // How the Settings home groups the pages.
   const SHELVES = [['Your accounts', ['accounts']], ['How it looks', ['layout', 'look']], ['Chat', ['chat', 'history']], ['While you stream', ['alerts', 'numbers', 'live', 'mod']], ['', ['about']]];
-  const SECTION_GROUP = { 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', 'Gift alerts': 'alerts', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Size and layout': 'look', 'Moderation options': 'mod', 'More': 'about' };
+  const SECTION_GROUP = { 'Live now': 'layout', 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', 'Gift alerts': 'alerts', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Size and layout': 'look', 'Moderation options': 'mod', 'More': 'about' };
   function wordFilterSection() {
     const box = el('textarea', { rows: 4, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from every account' }, settings.filterWords);
     box.addEventListener('change', () => { settings.filterWords = box.value; MCH.saveSettings(); renderPanel(); });
@@ -966,6 +1007,7 @@
     put('accounts', el('div', { class: 'sectPlain', 'data-title': 'Accounts' }, ...MCH.accounts.list()));
     if (MCH.boxes) put('layout', MCH.boxes.layoutSection());
     put('layout', tabsSection());
+    if (MCH.watch) put('layout', MCH.watch.settingsSection());
     for (const s of lookSections()) put(SECTION_GROUP[s.dataset.title] || 'look', s);
     if (MCH.pins) put('chat', MCH.pins.settingsSection());
     put('chat', wordFilterSection());
@@ -1236,5 +1278,5 @@
 
   arrangeTabs();
   setTab(settings.tabs.start);
-  MCH.app = { sample, form, arrangeTabs, tiktokMod, TT_PRODUCER, filterOf, setSplit, words, badges, canPin, accounts, ask, toast, form, act, openPanel, openPage, closePanel, renderPanel, renderTop, head, logo, section, openSections, color, backRow, setTab, event, status, boot, add, drop, emit, cfgOf, label, boxes, setClean, punish, customTimeout, history: () => log, searchFor, applyShown, applyLook };
+  MCH.app = { pageIs, sample, form, arrangeTabs, tiktokMod, TT_PRODUCER, filterOf, setSplit, words, badges, canPin, accounts, ask, toast, form, act, openPanel, openPage, closePanel, renderPanel, renderTop, head, logo, section, openSections, color, backRow, setTab, event, status, boot, add, drop, emit, cfgOf, label, boxes, setClean, punish, customTimeout, history: () => log, searchFor, applyShown, applyLook };
 })();

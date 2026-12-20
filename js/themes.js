@@ -10,7 +10,7 @@
   const BASE = {
     bg: '#1f2126', box: '#2b2d35', field: '#16171b', line: '#454854', text: '#f1f1f4', dim: '#a5a6b1',
     accent: '#7b4fe0', accent2: '#ffd479', live: '#ff7a7a', mod: '#2ecc71', num: '#ffffff', onAccent: '#ffffff',
-    names: { twitch: '#bf94ff', tiktok: '#4dd0e1', youtube: '#ff8a80', kick: '#7ee06a' },
+    names: { twitch: '#bf94ff', tiktok: '#4dd0e1', youtube: '#ff8a80', kick: '#7ee06a', facebook: '#8ab4ff', instagram: '#ff8fb8', rumble: '#a6e070' },
     bgMode: 'solid', g1: '#4c1d95', g2: '#0e7490', g3: '#831843', see: 0,
     radius: 8, density: 'cozy', font: '', nameStyle: 'bold', nameMode: 'platform',
     fx: { glass: false, glow: false, bubbles: false, scan: false, stripes: false, neon: false }, motion: '',

@@ -77,7 +77,17 @@
     if (t === 'membershipGiftingEvent') return { id: x.id, kind: 'subs', ...who, text: 'gifted ' + s((d.membershipGiftingDetails || {}).giftMembershipsCount || 1, 'membership'), subs: Number((d.membershipGiftingDetails || {}).giftMembershipsCount) || 1, big: true };
     return null;
   }
-  MCH.activityCore = { fromTwitch, fromTikTok, fromKick, fromYouTube };
+  // Rumble's Live Stream API: kind is follow, sub, gifted or rant.
+  function fromRumble(kind, x) {
+    const name = text(x.username || x.purchased_by || x.user || 'Someone'), who = { who: name, login: name.toLowerCase(), userId: name };
+    const dollars = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+    if (kind === 'follow') return { kind: 'follows', ...who, text: 'followed you' };
+    if (kind === 'sub') return { kind: 'subs', ...who, text: 'subscribed', big: true };
+    if (kind === 'gifted') { const n = Number(x.total_gifts) || 1; return { kind: 'subs', ...who, text: 'gifted ' + s(n, 'sub'), subs: n, big: n >= 5 }; }
+    if (kind === 'rant') { const m = x.amount_dollars != null ? dollars(x.amount_dollars) : dollars(x.amount_cents) / 100; return { kind: 'gifts', ...who, text: 'sent a Rant', moneyText: '$' + m.toFixed(2), money: m, thing: 'Rant', note: text(x.text), big: true }; }
+    return null;
+  }
+  MCH.activityCore = { fromTwitch, fromTikTok, fromKick, fromYouTube, fromRumble };
   if (typeof document === 'undefined') return;
 
   const { el, settings } = MCH;
@@ -87,7 +97,7 @@
   const KINDS = { follows: ['personPlus', 'Follows'], subs: ['star', 'Subs and members'], gifts: ['gift', 'Gifts, bits, Super Chats'], raids: ['people', 'Raids and hosts'], points: ['pts', 'Channel Points'], shares: ['reply', 'Shares'], likes: ['heart', 'Likes'], joins: ['person', 'People joining'], other: ['line', 'Hype trains, goals, polls, ads'] };
   const CHIP = { follows: 'Follows', subs: 'Subs', gifts: 'Gifts', raids: 'Raids', points: 'Points', shares: 'Shares', likes: 'Likes', joins: 'Joins', other: 'Other' };
   // Which platform sends which kind. Anything else shows a dash in Settings.
-  const SENDS = { twitch: ['follows', 'subs', 'gifts', 'raids', 'points', 'other'], tiktok: ['follows', 'subs', 'gifts', 'shares', 'likes', 'joins'], kick: ['follows', 'subs', 'gifts', 'raids', 'points'], youtube: ['follows', 'subs', 'gifts'] };
+  const SENDS = { twitch: ['follows', 'subs', 'gifts', 'raids', 'points', 'other'], tiktok: ['follows', 'subs', 'gifts', 'shares', 'likes', 'joins'], kick: ['follows', 'subs', 'gifts', 'raids', 'points'], youtube: ['follows', 'subs', 'gifts'], rumble: ['follows', 'subs', 'gifts'] };
   const store = () => (settings.demo ? 'mch.activityDemo' : 'mch.activity'); // demo alerts never mix with real ones
   const days = () => Math.min(30, Math.max(1, settings.actDays || 7));
   let list = [], acctOnly = '', find = '', unseen = 0, drawn = '', saveTimer = null, paused = false, held = 0, openGroups = new Set(), seenAt = new Map();
@@ -105,7 +115,7 @@
     let v = {};
     try { v = JSON.parse(localStorage.getItem('mch.actView') || '{}') || {}; } catch { v = {}; }
     const ok = (x, re) => (Array.isArray(x) ? x : []).filter((y) => typeof y === 'string' && re.test(y)).slice(0, 12);
-    const plats = new Set(ok(v.plats, /^(twitch|tiktok|kick|youtube)$/)), kinds = new Set(ok(v.kinds, /^[a-z]{1,12}$/));
+    const plats = new Set(ok(v.plats, /^(twitch|tiktok|kick|youtube|rumble)$/)), kinds = new Set(ok(v.kinds, /^[a-z]{1,12}$/));
     const save = () => { try { localStorage.setItem('mch.actView', JSON.stringify({ plats: [...plats], kinds: [...kinds] })); } catch { /* full */ } };
     // Several at once, or one at a time (Activity look > Filters).
     const flip = (set, k) => { if (!k) set.clear(); else if (set.has(k)) set.delete(k); else { if (settings.actMulti === 'one') set.clear(); set.add(k); } save(); };
@@ -126,28 +136,40 @@
     return !!e.big;
   }
   let ctx = null, lastSound = 0;
-  // A short tone made here, so no sound file is needed. Only the streamer hears it.
-  function play(force) {
-    if (!force && (!settings.actSound || Date.now() - lastSound < 1500)) return;
-    lastSound = Date.now();
+  // Short tones made here, so no sound file is needed. Only the streamer hears them.
+  const NOTES = { chime: [[880, 0], [1320, 0.12]], bell: [[660, 0], [990, 0], [1320, 0.02]], pop: [[520, 0], [780, 0.06]], bloop: [[300, 0], [200, 0.08]], coin: [[988, 0], [1319, 0.08]], ding: [[1046, 0]], twinkle: [[1568, 0], [2093, 0.07], [2637, 0.14]], fanfare: [[523, 0], [659, 0.12], [784, 0.24], [1046, 0.36]] };
+  const TONE_NAMES = { chime: 'Soft chime', bell: 'Bell', pop: 'Pop', bloop: 'Bloop', coin: 'Coin', ding: 'Ding', twinkle: 'Twinkle', fanfare: 'Fanfare' };
+  function tone(name, vol) {
     try {
       ctx = ctx || new AudioContext();
-      const v = Math.min(1, Math.max(0, settings.actVolume / 100)) * 0.25, t0 = ctx.currentTime;
-      const notes = { chime: [[880, 0], [1320, 0.12]], bell: [[660, 0], [990, 0], [1320, 0.02]], pop: [[520, 0], [780, 0.06]] }[settings.actTone] || [[880, 0], [1320, 0.12]];
-      for (const [f, at] of notes) {
+      const v = Math.min(1, Math.max(0, settings.actVolume / 100)) * Math.min(1, Math.max(0, (vol == null ? 70 : vol) / 100)) * 0.25, t0 = ctx.currentTime;
+      for (const [f, at] of NOTES[name] || NOTES.chime) {
         const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = settings.actTone === 'pop' ? 'triangle' : 'sine';
+        o.type = name === 'pop' || name === 'bloop' ? 'triangle' : 'sine';
         o.frequency.value = f;
         g.gain.setValueAtTime(0.0001, t0 + at);
-        g.gain.exponentialRampToValueAtTime(v || 0.0001, t0 + at + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + (settings.actTone === 'bell' ? 1.2 : 0.5));
+        g.gain.exponentialRampToValueAtTime(Math.max(v, 0.0002), t0 + at + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + (name === 'bell' ? 1.1 : 0.45));
         o.connect(g).connect(ctx.destination);
         o.start(t0 + at);
         o.stop(t0 + at + 1.3);
       }
     } catch { /* no sound here */ }
   }
-  const wantsSound = (e) => !hiddenKind(e) && (settings.actSoundFor === 'all' || isBig(e));
+  // The sound for one kind on one platform: its own, or the one for All.
+  function soundOf(p, k) {
+    const S = settings.actSounds, all = S.all[k] || { on: false, tone: 'pop', vol: 70 }, own = S[p] && S[p][k];
+    return own && own.tone !== 'same' ? own : all;
+  }
+  function ring(e) {
+    if (!settings.actSound || Date.now() - lastSound < 1500) return;
+    const s = soundOf(e.platform, e.kind);
+    if (!s.on) return;
+    lastSound = Date.now();
+    tone(s.tone, s.vol);
+  }
+  function play() { const s = settings.actSounds.all.follows; tone(s.tone, s.vol); } // a test
+  const wantsSound = (e) => !hiddenKind(e);
 
   function add(a, e) {
     if (!e || !KINDS[e.kind]) return;
@@ -173,7 +195,7 @@
     if (paused) held++;
     if (settings.eventsInChat && !apart()) MCH.app.event(a, item);
     const giftSound = MCH.gifts ? MCH.gifts.onEvent(a, item, isBig(item)) : false; // gifts have their own sound and animation
-    if (!out() && !giftSound && wantsSound(item)) play();
+    if (!out() && !giftSound && wantsSound(item)) ring(item);
     draw();
   }
   const nameOf = (e) => { const b = boxes().find((x) => x.id === e.acct); return b ? label(b) : e.from || MCH.look.platforms[e.platform] || e.platform; };
@@ -259,8 +281,11 @@
     if (e.kind === 'points' && e.cost) return ['lilac', short(e.cost) + ' pts'];
     return null;
   }
-  const COLOR = { twitch: '#a970ff', tiktok: '#2bb8c4', kick: '#53d72f', youtube: '#ff5c5c' };
-  const PNAME = { twitch: 'Twitch', tiktok: 'TikTok', kick: 'Kick', youtube: 'YouTube' };
+  const COLOR = { twitch: '#a970ff', tiktok: '#2bb8c4', kick: '#53d72f', youtube: '#ff5c5c', facebook: '#4c8dff', instagram: '#e1306c', rumble: '#85c742' };
+  const PNAME = { twitch: 'Twitch', tiktok: 'TikTok', kick: 'Kick', youtube: 'YouTube', rumble: 'Rumble' };
+  const MAIN = ['follows', 'subs', 'gifts', 'raids'], REST = ['points', 'shares', 'likes', 'joins', 'other'];
+  const andList = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  let moreOpen = false, soundsOpen = false, soundFor = 'all', lastF = null;
   function card(e) {
     const p = person(e), name = p ? el('button', { type: 'button', class: 'name', on: { click: () => MCH.card.open(p) } }, e.who) : el('b', {}, e.who);
     const bd = badge(e), big = isBig(e), fresh = settings.actNew && isFresh(e), compact = settings.actLook === 'compact';
@@ -269,7 +294,7 @@
     if (!compact && settings.actShout && e.platform === 'twitch' && e.kind === 'raids' && e.userId && !alone) acts.push(el('button', { type: 'button', class: 'actAct', on: { click: () => shout(e) } }, MCH.icon('mega'), 'Shout out'));
     if (compact) return el('div', { class: 'actRow compact' + (big ? ' big' : ''), style: '--c:' + (COLOR[e.platform] || '#7b7d89'), title: nameOf(e) + ' · ' + ago(e.at) }, MCH.icon(KINDS[e.kind][0]), el('span', { class: 'actText' }, name, ' ', e.text), bd ? el('span', { class: 'actAmt ' + bd[0] }, bd[1]) : '', el('small', { class: 'actAgo' }, ago(e.at)));
     return el('div', { class: 'actRow card' + (big ? ' big' : '') + (fresh ? ' fresh' : ''), style: '--c:' + (COLOR[e.platform] || '#7b7d89') },
-      el('span', { class: 'actKind' }, MCH.icon(KINDS[e.kind][0])),
+      el('span', { class: 'actAv' }, (e.who.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1) || '?').toUpperCase(), MCH.icon(KINDS[e.kind][0])),
       el('span', { class: 'actText' }, el('span', {}, name, ' ', e.text), e.note ? el('em', {}, '“' + e.note + '”') : '', el('small', {}, logo(e.platform), ' ', nameOf(e), ' · ', ago(e.at)), acts.length ? el('span', { class: 'actActs' }, ...acts) : ''),
       bd ? el('span', { class: 'actAmt ' + bd[0] }, bd[1]) : '');
   }
@@ -317,7 +342,7 @@
     const base = base0.filter(platOk); // the kind chips count what the platform tabs leave
     const shown = base.filter(kindOk);
     const T = today(), tops = settings.actTop ? supporters(T.t) : [];
-    const key = JSON.stringify([[...pick.plats], [...pick.kinds], acctOnly, q, paused, held, shown.length, shown.slice(0, 40).map((e) => [e.at, e.text, isFresh(e)]), settings, [...openGroups], Math.floor(Date.now() / 30000)]);
+    const key = JSON.stringify([[...pick.plats], [...pick.kinds], acctOnly, q, paused, held, moreOpen, soundsOpen, soundFor, shown.length, shown.slice(0, 40).map((e) => [e.at, e.text, isFresh(e)]), settings, [...openGroups], Math.floor(Date.now() / 30000)]);
     if (key === drawn && !force) return;
     drawn = key;
     const focus = view.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') || document.activeElement.textContent : null;
@@ -338,19 +363,32 @@
     // Platform tabs: All, or any mix of platforms.
     const pCount = {};
     for (const e of base0) if (kindOk(e)) pCount[e.platform] = (pCount[e.platform] || 0) + 1;
-    const plats = ['twitch', 'tiktok', 'kick', 'youtube'].filter((p) => pCount[p] || pick.plats.has(p) || accounts.some((a) => a.platform === p));
-    const ptab = (p, t, n) => { const on = p ? pick.plats.has(p) : !pick.plats.size; const b = el('button', { type: 'button', class: 'actPlat' + (on ? ' sel' : ''), style: p ? '--c:' + (COLOR[p] || '#7b7d89') : '', title: p ? (on ? 'Hide ' : 'Add ') + t + (pick.plats.size && !on ? ' to what shows' : '') : 'Every platform', on: { click: () => { pick.flip(pick.plats, p); draw(true); } } }, p ? logo(p) : '', t, el('i', {}, String(n))); b.setAttribute('aria-pressed', String(on)); return b; };
+    const plats = ['twitch', 'tiktok', 'kick', 'youtube', 'rumble'].filter((p) => pCount[p] || pick.plats.has(p) || accounts.some((a) => a.platform === p));
+    const ptab = (p, t, n) => { const on = p ? pick.plats.has(p) : !pick.plats.size; const b = el('button', { type: 'button', class: 'actPlat' + (p ? '' : ' all') + (on ? ' sel' : ''), style: p ? '--c:' + (COLOR[p] || '#7b7d89') : '', title: p ? (on ? 'Hide ' : 'Add ') + t + (pick.plats.size && !on ? ' to what shows' : '') : 'Every platform', on: { click: () => { pick.flip(pick.plats, p); draw(true); } } }, p ? el('span', { class: 'actMk' }, logo(p)) : '', el('span', { class: 'nm' }, t), el('i', {}, String(n))); b.setAttribute('aria-pressed', String(on)); return b; };
     if (settings.actPlatTabs && plats.length > 1) kids.push(el('div', { class: 'actPlats', role: 'group', 'aria-label': 'Platforms' }, ptab('', 'All', Object.values(pCount).reduce((x, y) => x + y, 0)), ...plats.map((p) => ptab(p, PNAME[p], pCount[p] || 0))));
-    const chip = (k, t, n) => { const on = k ? pick.kinds.has(k) : !pick.kinds.size; const b = el('button', { type: 'button', class: 'actFilter' + (on ? ' sel' : ''), on: { click: () => { pick.flip(pick.kinds, k); draw(true); } } }, k && KINDS[k] ? MCH.icon(KINDS[k][0]) : '', t, el('i', {}, String(n))); b.setAttribute('aria-pressed', String(on)); return b; };
-    kids.push(el('div', { class: 'actBar' }, chip('', 'All', base.length), ...Object.keys(CHIP).filter((k) => counts[k] || pick.kinds.has(k)).map((k) => chip(k, CHIP[k], counts[k] || 0)),
-      el('span', { class: 'actTools' }, ...(settings.actTotals ? [] : pull), tool(settings.actSound ? 'vol' : 'volOff', settings.actSound ? 'Sound is on' : 'Sound is off', () => { settings.actSound = !settings.actSound; MCH.saveSettings(); if (settings.actSound) play(true); draw(true); }, settings.actSound),
-        MCH.recap && !alone ? tool('line', 'Stream recaps', () => MCH.recap.open()) : '', MCH.raid && !alone ? tool('people', 'Raid history', () => MCH.raid.openHistory()) : '', tool('trash', 'Clear the feed', clearAll), tool(paused ? 'play' : 'pause', paused ? 'Show new alerts again' : 'Hold new alerts while you read', () => { paused = !paused; held = 0; draw(true); }, paused), tool('gear', 'Activity settings', () => openPanel('Activity look')))));
+    const one = pick.plats.size === 1 ? [...pick.plats][0] : 'all';
+    const chip = (k, t, n) => {
+      const on = k ? pick.kinds.has(k) : !pick.kinds.size, quiet = k && settings.actSound && !soundOf(one, k).on;
+      const b = el('button', { type: 'button', class: 'actFilter' + (on ? ' sel' : '') + (k && !n && !on ? ' zero' : ''), on: { click: () => { pick.flip(pick.kinds, k); moreOpen = false; draw(true); } } }, k && KINDS[k] ? MCH.icon(KINDS[k][0]) : '', t, quiet ? el('span', { class: 'actQuiet', title: 'No sound' }, MCH.icon('volOff')) : '', el('i', {}, String(n)));
+      b.setAttribute('aria-pressed', String(on));
+      return b;
+    };
+    const restPicked = REST.filter((k) => pick.kinds.has(k)).length, restCount = REST.reduce((n, k) => n + (counts[k] || 0), 0);
+    const moreBtn = el('button', { type: 'button', class: 'actFilter actMoreBtn' + (restPicked ? ' sel' : ''), 'aria-expanded': String(moreOpen), on: { click: (ev) => { ev.stopPropagation(); moreOpen = !moreOpen; draw(true); } } }, 'More', el('i', {}, restPicked ? restPicked + ' picked' : String(restCount)), ' ▾');
+    const spk = el('button', { type: 'button', class: 'actSpk' + (soundsOpen ? ' on' : ''), title: 'Sounds', 'aria-label': 'Sounds', 'aria-expanded': String(soundsOpen), on: { click: () => { soundsOpen = !soundsOpen; moreOpen = false; draw(true); } } }, MCH.icon(settings.actSound ? 'vol' : 'volOff'));
+    kids.push(el('div', { class: 'actBar' }, el('div', { class: 'actKinds' }, chip('', 'All', base.length), ...MAIN.map((k) => chip(k, CHIP[k], counts[k] || 0))),
+      el('div', { class: 'actMore' + (moreOpen ? ' open' : '') }, moreBtn, moreOpen ? el('div', { class: 'actMenu', role: 'menu' }, ...REST.map((k) => chip(k, CHIP[k], counts[k] || 0))) : ''), spk));
+    const kn = [...MAIN, ...REST].filter((k) => pick.kinds.has(k)).map((k) => CHIP[k]), pn = plats.filter((p) => pick.plats.has(p)).map((p) => PNAME[p]);
+    kids.push(el('div', { class: 'actSum' }, el('span', {}, shown.length + ' · ', el('b', {}, kn.length ? andList(kn) : 'Everything'), ' from ', el('b', {}, pn.length ? andList(pn) : 'all platforms')),
+      kn.length || pn.length ? el('button', { type: 'button', on: { click: () => { pick.plats.clear(); pick.kinds.clear(); pick.save(); draw(true); } } }, 'Show all') : ''));
+    if (soundsOpen) kids.push(el('div', { class: 'actPop' }, el('h3', {}, 'Sounds', el('button', { type: 'button', class: 'actTool', 'aria-label': 'Close sounds', on: { click: () => { soundsOpen = false; draw(true); } } }, MCH.icon('x'))), ...soundPanel(() => draw(true))));
+    const tools = el('span', { class: 'actTools' }, ...(settings.actTotals ? [] : pull), MCH.recap && !alone ? tool('line', 'Stream recaps', () => MCH.recap.open()) : '', MCH.raid && !alone ? tool('people', 'Raid history', () => MCH.raid.openHistory()) : '', tool('trash', 'Clear the feed', clearAll), tool(paused ? 'play' : 'pause', paused ? 'Show new alerts again' : 'Hold new alerts while you read', () => { paused = !paused; held = 0; draw(true); }, paused), tool('gear', 'Activity settings', () => openPanel('Activity look')));
     const box = el('input', { type: 'search', class: 'actFind', placeholder: 'Find a name or message', value: find, 'aria-label': 'Find in activity', spellcheck: false });
     box.addEventListener('input', () => { find = box.value; draw(true); const f = view.querySelector('.actFind'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
     const ids = [...new Set(list.map((e) => e.acct))];
     const acctPick = el('select', { class: 'actAcct', 'aria-label': 'Which account' }, el('option', { value: '' }, 'All accounts'), ...ids.map((i) => el('option', { value: i, selected: acctOnly === i }, nameOf(list.find((x) => x.acct === i)))));
     acctPick.addEventListener('change', () => { acctOnly = acctPick.value; draw(true); });
-    kids.push(el('div', { class: 'actFindRow' }, box, ids.length > 1 ? acctPick : ''));
+    kids.push(el('div', { class: 'actFindRow' }, box, ids.length > 1 ? acctPick : '', tools));
     if (paused && held) kids.push(el('button', { type: 'button', class: 'actPill', on: { click: () => { paused = false; held = 0; draw(true); const f = view.querySelector('.actFeed'); if (f) f.scrollTop = settings.actOrder === 'bottom' ? f.scrollHeight : 0; } } }, (settings.actOrder === 'bottom' ? '↓ ' : '↑ ') + held + ' new'));
     if (alone && MCH.app.choosing()) kids.push(settingsSection());
     if (!shown.length) kids.push(el('p', { class: 'dim actNone' }, list.length ? 'Nothing matches.' : alone ? 'Nothing yet. Keep the Multi Chat Hub dock open: it collects your follows, subs, gifts and raids.' : 'Nothing yet. Follows, subs, gifts and raids show up here by themselves.'));
@@ -363,7 +401,9 @@
       rows.push(...(g.length > 1 ? groupRow(g) : [card(g[0])]));
     }
     if (settings.actOrder === 'bottom') rows.reverse();
-    const feed = el('div', { class: 'actFeed' + (settings.actOrder === 'bottom' ? ' up' : '') }, ...rows);
+    const fkey = JSON.stringify([[...pick.plats], [...pick.kinds], acctOnly, q]), anim = lastF !== null && fkey !== lastF;
+    lastF = fkey;
+    const feed = el('div', { class: 'actFeed' + (settings.actOrder === 'bottom' ? ' up' : '') + (anim ? ' anim' : '') }, ...rows);
     // Everything above the list stays put; only the list scrolls.
     view.replaceChildren(el('div', { class: 'actHead' }, ...kids), feed);
     feed.scrollTop = stick ? feed.scrollHeight : at;
@@ -392,7 +432,7 @@
     const now = read();
     if (JSON.stringify(now.slice(0, 20)) === JSON.stringify(list.slice(0, 20)) && now.length === list.length) return;
     const top = now[0] ? now[0].at + now[0].who : '';
-    if (newest && top !== newest && now[0] && wantsSound(now[0])) play(); // the pulled-out window plays the sound instead
+    if (newest && top !== newest && now[0] && wantsSound(now[0])) ring(now[0]); // the pulled-out window plays the sound instead
     newest = top;
     list = now;
     draw(true);
@@ -405,6 +445,31 @@
 
   /* ---------- settings ---------- */
 
+  // Each kind: on or off, its sound, its volume and a test button. For all platforms, or one platform on its own.
+  function soundPanel(after) {
+    const S = settings.actSounds, save3 = () => { MCH.saveSettings(); drawn = ''; after(); };
+    const master = el('input', { type: 'checkbox', checked: settings.actSound, class: 'sw' });
+    master.addEventListener('change', () => { settings.actSound = master.checked; save3(); });
+    const vol = el('input', { type: 'range', min: 0, max: 100, value: settings.actVolume, 'aria-label': 'All sounds volume' });
+    vol.addEventListener('change', () => { settings.actVolume = Number(vol.value); MCH.saveSettings(); play(); });
+    const fors = ['all', ...Object.keys(SENDS)].map((p) => { const on = soundFor === p, b = el('button', { type: 'button', class: 'actPlat' + (p === 'all' ? ' all' : '') + (on ? ' sel' : ''), style: p === 'all' ? '' : '--c:' + COLOR[p], on: { click: () => { soundFor = p; drawn = ''; after(); } } }, p === 'all' ? '' : el('span', { class: 'actMk' }, logo(p)), el('span', { class: 'nm' }, p === 'all' ? 'All platforms' : PNAME[p])); b.setAttribute('aria-pressed', String(on)); return b; });
+    const kinds = soundFor === 'all' ? Object.keys(KINDS) : SENDS[soundFor];
+    const rows = kinds.map((k) => {
+      const name = CHIP[k], own = soundFor === 'all' || S[soundFor][k].tone !== 'same', cur = soundOf(soundFor, k);
+      const mine = () => { if (soundFor === 'all') return S.all[k]; const o = S[soundFor][k]; if (o.tone === 'same') Object.assign(o, S.all[k]); return o; };
+      const sw = el('input', { type: 'checkbox', class: 'sw', checked: cur.on, 'aria-label': name + ' sound on' });
+      sw.addEventListener('change', () => { mine().on = sw.checked; save3(); });
+      const pickT = el('select', { 'aria-label': name + ' sound' }, ...(soundFor === 'all' ? [] : [el('option', { value: 'same', selected: !own }, 'Same as All')]), ...Object.entries(TONE_NAMES).map(([v, t]) => el('option', { value: v, selected: own && cur.tone === v }, t)));
+      pickT.addEventListener('change', () => { if (pickT.value === 'same') S[soundFor][k].tone = 'same'; else { mine().tone = pickT.value; tone(pickT.value, soundOf(soundFor, k).vol); } save3(); });
+      const v = el('input', { type: 'range', min: 0, max: 100, value: cur.vol, 'aria-label': name + ' volume' });
+      v.addEventListener('change', () => { mine().vol = Number(v.value); save3(); const c = soundOf(soundFor, k); tone(c.tone, c.vol); });
+      return el('div', { class: 'actSRow' + (cur.on ? '' : ' off') }, MCH.icon(KINDS[k][0]), el('label', { class: 'nm' }, sw, name), pickT, v,
+        el('button', { type: 'button', class: 'actTool', 'aria-label': 'Play the ' + name + ' sound', on: { click: () => { const c = soundOf(soundFor, k); tone(c.tone, c.vol); } } }, MCH.icon('play')));
+    });
+    return [el('label', { class: 'actSMaster' }, master, el('b', {}, 'Play sounds'), el('span', { class: 'dim' }, 'All sounds'), vol),
+      el('p', { class: 'dim' }, 'Each kind gets its own sound. Pick a platform to give it its own.'), el('div', { class: 'actFor' }, ...fors), ...rows,
+      el('p', { class: 'dim actSNote' }, 'Big gifts play the long sound from Gift alerts. Only you hear these. Nothing goes on stream.')];
+  }
   function settingsSection() {
     const save2 = () => { MCH.saveSettings(); drawn = ''; draw(true); };
     const check = (t, key, note) => { const c = el('input', { type: 'checkbox', checked: !!settings[key] }); c.addEventListener('change', () => { settings[key] = c.checked; save2(); }); return el('label', { class: 'check' }, c, el('span', {}, t, note ? el('small', { class: 'dim' }, note) : '')); };
@@ -430,10 +495,7 @@
     const txt = el('input', { type: 'text', value: settings.actThankText, maxLength: 300, 'aria-label': 'Thank you message', spellcheck: true });
     txt.addEventListener('change', () => { settings.actThankText = txt.value.trim() || MCH.look.defaults.actThankText; txt.value = settings.actThankText; save2(); });
     const quick = section('Quick buttons', check('Thank', 'actThank'), txt, el('p', { class: 'dim' }, '{name} and {thing} fill themselves in. It goes to the chat it came from. TikTok, Kick and YouTube cannot be typed into, so Thank copies it instead.'), check('Shout out (Twitch raids)', 'actShout'), check('Ask before sending', 'actAsk'));
-    const vol = el('input', { type: 'range', min: 0, max: 100, value: settings.actVolume, 'aria-label': 'Volume' });
-    vol.addEventListener('change', () => { settings.actVolume = Number(vol.value); MCH.saveSettings(); play(true); });
-    const sound = section('Sound', el('p', { class: 'dim' }, 'For follows, subs and raids. Gift sounds (short and long, and per account) are in Gift alerts, below.'), check('Play a sound', 'actSound'), el('label', { class: 'pickRow' }, el('span', {}, 'Volume'), vol), select('For', 'actSoundFor', { big: 'Big alerts only', all: 'Every alert' }), select('Sound', 'actTone', { chime: 'Soft chime', bell: 'Bell', pop: 'Pop' }, () => play(true)),
-      el('div', { class: 'row left' }, el('button', { type: 'button', on: { click: () => play(true) } }, 'Test')), el('p', { class: 'dim' }, 'Only you hear it. Nothing goes on stream.'));
+    const sound = section('Sound', ...soundPanel(() => renderPanel()));
     const keepS = section('Keep and clear', select('Keep alerts for', 'actDays', { 1: '1 day', 3: '3 days', 7: '7 days', 14: '14 days', 30: '30 days' }),
       el('div', { class: 'row left' }, el('button', { type: 'button', class: 'danger', on: { click: async () => { if (MCH.app.ask && !await MCH.app.ask('Clear every alert in the feed? This cannot be undone.', 'Clear')) return; list = []; save(); draw(true); renderPanel(); } } }, 'Clear the feed')),
       el('p', { class: 'dim' }, 'Kept on this PC only. Twitch needs a sign-in from 0.10.0 or newer for all of these.'));
@@ -449,5 +511,6 @@
     view.classList.toggle('tighter', has('tighter') ? h < 400 : h < 360);
   }
   new ResizeObserver(snug).observe(view);
+  document.addEventListener('click', (e) => { if (moreOpen && !e.target.closest('.actMore')) { moreOpen = false; draw(true); } });
   draw();
 })();

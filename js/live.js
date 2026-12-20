@@ -300,6 +300,9 @@
   // For TikTok Go Live: an Aitum output by its own name.
   const findOutput = (name) => (ready() ? outs.list.find((o) => o.kind === 'stream' && !o.main && o.name === name) || null : null);
   async function startOutput(name) { const o = findOutput(name); return !!o && (o.active || await drive(o, true)); }
+  // OBS's own stream (Settings > Stream), for a TikTok account that streams there.
+  const mainOutput = () => (ready() ? outs.list.find((o) => o.id === 'main:stream') || null : null);
+  async function startMain() { const o = mainOutput(); return !!o && (o.active || await drive(o, true)); }
   const notReady = () => (ready() ? '' : 'OBS is not connected yet. Say Connect OBS first.');
   const askGoLive = () => { const no = notReady(); if (!no) goLive(); return no; };
   async function askEnd() {
@@ -363,7 +366,7 @@
   const stats = async () => (client && client.state === 'ok' ? client.request('GetStats') : null);
   const state = () => (client ? { state: client.state, note: client.note } : { state: 'off', note: 'Not set up' });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && client && client.state !== 'ok' && !settings.demo) reconnect(true); });
-  MCH.live = { busy: making, stats, reconnect, start, settingsSection, endSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord, streamingNow, endFor, findOutput, startOutput, outputFor, endOne, label };
+  MCH.live = { busy: making, stats, reconnect, start, settingsSection, endSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord, streamingNow, endFor, findOutput, mainOutput, startMain, startOutput, outputFor, endOne, label };
   setInterval(poll, 2000);
   start();
 })();

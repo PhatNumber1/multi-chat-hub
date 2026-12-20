@@ -24,7 +24,7 @@ test('links are found, cleaned and never anything but web pages', () => {
 
 test('each chat can have its own background, with readable text', () => {
   const L = M.look, s = L.sanitize({ colors: { bgs: { twitch: '#FFFFFF', tiktok: 'red', nope: '#000000' } }, accounts: [{ id: 'a', platform: 'kick', bg: '#123456' }, { id: 'b', platform: 'kick', bg: 'url(x)' }] });
-  assert.deepEqual(plain(s.colors.bgs), { twitch: '#ffffff', tiktok: '', youtube: '', kick: '' });
+  assert.deepEqual(plain(s.colors.bgs), { twitch: '#ffffff', tiktok: '', youtube: '', kick: '', facebook: '', instagram: '', rumble: '' });
   assert.equal(s.accounts[0].bg, '#123456');
   assert.equal(s.accounts[1].bg, '');
   assert.equal(L.backOf({ platform: 'twitch' }, s.colors, ''), '#ffffff');
@@ -133,4 +133,12 @@ test('the word filter hides whole words in any case, with * for any letters, and
   assert.ok(!t('a.b', 'axb'));
   assert.ok(t('café', 'un CAFÉ'));
   assert.deepEqual(M.words.list('One, two\nONE\n\n*'), ['one', 'two']);
+});
+
+test('Rumble activity reads well', () => {
+  const f = (k, x) => { const r = M.activityCore.fromRumble(k, x); return r.kind + ' ' + r.who + ' ' + r.text + (r.moneyText ? ' ' + r.moneyText : '') + (r.note ? ' | ' + r.note : ''); };
+  assert.equal(f('follow', { username: 'ann' }), 'follows ann followed you');
+  assert.equal(f('sub', { username: 'bo' }), 'subs bo subscribed');
+  assert.equal(f('gifted', { purchased_by: 'cy', total_gifts: 5 }), 'subs cy gifted 5 subs');
+  assert.equal(f('rant', { username: 'di', text: 'gg', amount_cents: 250 }), 'gifts di sent a Rant $2.50 | gg');
 });

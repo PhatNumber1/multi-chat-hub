@@ -32,7 +32,19 @@
     const str = (v) => (typeof v === 'string' ? v.trim().slice(0, 200) : '');
     const tw = (Array.isArray(o.twitch) ? o.twitch : []).filter((t) => t && typeof t.access === 'string' && typeof t.refresh === 'string' && typeof t.clientId === 'string')
       .map((t) => ({ clientId: t.clientId, access: t.access, refresh: t.refresh, name: str(t.name) }));
-    return { id: saved.tag, twitch: tw, tiktok: str(o.tiktok), tiktokKey: str(o.tiktokKey), kick: str(o.kick), youtube: str(o.youtube), youtubeKey: str(o.youtubeKey) };
+    const out = { id: saved.tag, twitch: tw, tiktok: str(o.tiktok), tiktokKey: str(o.tiktokKey), kick: str(o.kick), youtube: str(o.youtube), youtubeKey: str(o.youtubeKey) };
+    // Setup 0.19.0 and later: every account in the order picked, one key per kind, and the style picked.
+    if (Array.isArray(o.list)) {
+      const PL = ['twitch', 'tiktok', 'kick', 'youtube', 'facebook', 'instagram', 'rumble', 'x', 'other'];
+      out.list = o.list.filter((a) => a && PL.includes(a.p) && typeof a.name === 'string').slice(0, 40).map((a) => (a.p === 'twitch'
+        ? (typeof a.access === 'string' && typeof a.refresh === 'string' && typeof a.clientId === 'string' ? { p: 'twitch', name: str(a.name), clientId: a.clientId, access: a.access, refresh: a.refresh } : null)
+        : { p: a.p, name: str(a.name) })).filter((a) => a && (a.p === 'twitch' || a.name));
+      const k = o.keys && typeof o.keys === 'object' ? o.keys : {};
+      out.keys = Object.fromEntries(['tiktok', 'youtube', 'meta', 'rumble'].map((n) => [n, typeof k[n] === 'string' ? k[n].trim().slice(0, 600) : '']).filter(([, v]) => v));
+      const l = o.look && typeof o.look === 'object' ? o.look : {};
+      out.look = { theme: str(l.theme), layout: str(l.layout), split: typeof l.split === 'boolean' ? l.split : null };
+    }
+    return out;
   }
   MCH.unlockConnect = unlock;
   MCH.unlockAccounts = unlockAccounts;

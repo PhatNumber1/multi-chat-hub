@@ -1,0 +1,402 @@
+(function () {
+  'use strict';
+  // Live now: who is live right now. Everyone you follow on Twitch (Twitch finds them), plus the
+  // people you picked on Twitch, Kick, YouTube and TikTok (the dock checks each one).
+  // Shown as the Live now tab and as a slim watch list beside chat. Watching opens its own window,
+  // so nothing ever shows on your stream. It only checks while the tab or the watch list is showing.
+
+  // "2h 14m" from a start time.
+  function since(iso, now) {
+    const t = Date.parse(iso || '');
+    if (!Number.isFinite(t)) return '';
+    const m = Math.max(0, Math.floor((now - t) / 60000)), h = Math.floor(m / 60);
+    return h ? h + 'h ' + (m % 60) + 'm' : m + 'm';
+  }
+  // 1840 -> "1.8K"
+  function short(v) {
+    if (v == null || !Number.isFinite(v)) return '';
+    if (v >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (v >= 1000) return (v / 1000).toFixed(v >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'K';
+    return String(v);
+  }
+  const HTTPS = /^https:\/\/[^\s"<>\\]{8,600}$/;
+  const pic = (u) => (typeof u === 'string' && HTTPS.test(u) ? u : '');
+  const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null);
+  // One shape for every platform: { key, p, login, name, title, game, viewers, started, thumb, pic, mature }
+  function fromTwitch(s) {
+    if (!s || !s.user_login) return null;
+    return { key: 'twitch:' + s.user_login.toLowerCase(), p: 'twitch', login: s.user_login, id: s.user_id, name: s.user_name || s.user_login, title: String(s.title || ''), game: String(s.game_name || ''),
+      viewers: num(s.viewer_count), started: s.started_at || '', thumb: pic(String(s.thumbnail_url || '').replace('{width}', '320').replace('{height}', '180')), pic: '', mature: !!s.is_mature };
+  }
+  function fromKick(j, asked) {
+    const l = j && j.livestream;
+    if (!l || !l.is_live) return null;
+    const slug = String(j.slug || asked);
+    const cat = (l.categories && l.categories[0] && l.categories[0].name) || '';
+    return { key: 'kick:' + slug.toLowerCase(), p: 'kick', login: slug, name: (j.user && j.user.username) || slug, title: String(l.session_title || ''), game: String(cat),
+      viewers: num(l.viewer_count), started: String(l.start_time || l.created_at || '').replace(' ', 'T').replace(/(\d)$/, '$1Z'), thumb: pic(l.thumbnail && l.thumbnail.url), pic: pic(j.user && j.user.profile_pic), mature: !!l.is_mature };
+  }
+  function fromYouTube(v, handle) {
+    const d = v && v.liveStreamingDetails, s = v && v.snippet;
+    if (!d || !s || d.actualEndTime || !d.actualStartTime) return null;
+    const th = s.thumbnails || {};
+    return { key: 'youtube:' + String(handle).toLowerCase(), p: 'youtube', login: handle, video: v.id, name: s.channelTitle || handle, title: String(s.title || ''), game: '',
+      viewers: num(d.concurrentViewers), started: d.actualStartTime, thumb: pic((th.medium || th.default || {}).url), pic: '', mature: false };
+  }
+  // Euler Stream's room info for a TikTok name. Live when the room's status is 2.
+  function fromTikTok(j, name) {
+    const r = j && (j.data || j.room || j.roomInfo || j);
+    const st = r && (r.status != null ? r.status : r.liveRoom && r.liveRoom.status);
+    if (!r || Number(st) !== 2) return null;
+    const owner = r.owner || r.user || {};
+    const cover = r.cover && (r.cover.url_list || [])[0];
+    const start = num(r.create_time || r.startTime);
+    return { key: 'tiktok:' + name.toLowerCase(), p: 'tiktok', login: name, name: owner.nickname || name, title: String(r.title || ''), game: 'TikTok LIVE',
+      viewers: num(r.user_count != null ? r.user_count : r.stats && r.stats.user_count), started: start ? new Date(start * 1000).toISOString() : '',
+      thumb: pic(cover), pic: pic(owner.avatar_thumb && (owner.avatar_thumb.url_list || [])[0]), mature: false };
+  }
+  // Pinned first, then the most viewers.
+  function order(list, pins) {
+    return [...list].sort((a, b) => (pins.has(b.key) - pins.has(a.key)) || ((b.viewers || 0) - (a.viewers || 0)) || a.name.localeCompare(b.name));
+  }
+  // Where Watch opens: their own player page, muted at first where the platform allows it.
+  function watchUrl(s) {
+    const n = encodeURIComponent(s.login);
+    if (s.p === 'twitch') return 'https://player.twitch.tv/?channel=' + n + '&parent=player.twitch.tv&muted=true';
+    if (s.p === 'kick') return 'https://player.kick.com/' + n + '?muted=true';
+    if (s.p === 'youtube') return s.video ? 'https://www.youtube.com/watch?v=' + encodeURIComponent(s.video) : 'https://www.youtube.com/@' + n + '/live';
+    return 'https://www.tiktok.com/@' + n + '/live';
+  }
+  function pageUrl(s) {
+    const n = encodeURIComponent(s.login);
+    return { twitch: 'https://www.twitch.tv/' + n, kick: 'https://kick.com/' + n, youtube: s.video ? 'https://www.youtube.com/watch?v=' + encodeURIComponent(s.video) : 'https://www.youtube.com/@' + n, tiktok: 'https://www.tiktok.com/@' + n + '/live' }[s.p];
+  }
+  // A name typed by hand: "@Name", a link, or just the name.
+  function cleanName(p, text) {
+    let t = String(text || '').trim().replace(/[?#].*$/, '').replace(/\/+$/, '');
+    if (/^https?:\/\//i.test(t)) { const parts = t.split('/'); t = parts[parts.length - 1] === 'live' ? parts[parts.length - 2] : parts[parts.length - 1]; }
+    t = t.replace(/^@/, '');
+    const ok = { twitch: /^\w{3,25}$/, kick: /^[\w-]{2,40}$/, youtube: /^[\w.-]{3,40}$/, tiktok: /^[\w.]{2,40}$/ }[p];
+    return ok && ok.test(t) ? t : null;
+  }
+  MCH.watchCore = { since, short, fromTwitch, fromKick, fromYouTube, fromTikTok, order, watchUrl, pageUrl, cleanName };
+  if (typeof document === 'undefined') return;
+
+  const { el, settings } = MCH;
+  const { accounts, toast, openPage, head, section, setTab } = MCH.app;
+  const P = { twitch: 'Twitch', kick: 'Kick', youtube: 'YouTube', tiktok: 'TikTok' };
+  const COLOR = { twitch: '#9146ff', kick: '#53fc18', youtube: '#ff0000', tiktok: '#fe2c55' };
+  const tabBtn = document.getElementById('tabLive'), box = document.getElementById('chatBox');
+  const strip = el('aside', { id: 'watch', 'aria-label': 'Watch list' });
+  box.append(strip);
+
+  const streams = new Map(); // key -> stream, with .follow and .mine
+  const pics = new Map();
+  const ytCache = new Map(); // handle -> { uploads }
+  let plat = 'all', find = '', open = null, flyKey = null, picking = false, checking = false, lastCheck = 0, note = '', timer = null, tabOpen = false, seenLive = new Set(), firstDone = false;
+
+  const keyOf = (w) => w.p + ':' + w.name.toLowerCase();
+  const twitchAcct = () => accounts.find((a) => a.platform === 'twitch' && a.user && typeof a.api === 'function' && !a.demo && !a.stopped);
+  const keyFor = async (p) => MCH.secrets.get('key.' + p);
+  const pins = () => new Set(settings.watchList.filter((w) => w.pin).map(keyOf));
+  const mineKeys = () => new Set(settings.watchList.map(keyOf));
+  const go = (url) => window.open(url, '_blank', 'noopener');
+  const watch = (s) => window.open(watchUrl(s), 'mchWatch' + s.key.replace(/\W/g, ''), 'popup,width=640,height=380');
+
+  function shown() {
+    const show = settings.watchShow, hide = new Set(settings.watchHide), q = find.trim().toLowerCase();
+    return order([...streams.values()].filter((s) => (show === 'all' || (show === 'following' ? s.follow : s.mine))
+      && !hide.has(s.key) && (settings.watchMature || !s.mature) && (!q || (s.name + ' ' + s.login + ' ' + s.game).toLowerCase().includes(q))), pins());
+  }
+
+  /* ---------- checking ---------- */
+  const wanted = () => !document.hidden && settings.watchOn && (tabOpen || settings.watchStrip !== 'off');
+  function schedule(ms) { clearTimeout(timer); timer = setTimeout(tick, ms); }
+  function tick() { if (wanted()) check(); schedule(settings.watchEvery * 60000); }
+  // Demo chat shows made-up streams, so the tab and the watch list can be tried.
+  const DEMO = [['NovaPlays', 'twitch', 1840, 'ranked grind until diamond', 'VALORANT', 134, 1], ['kayla.live', 'tiktok', 2200, 'q&a + gifts goal', 'TikTok LIVE', 35, 0], ['GrimmTV', 'kick', 640, 'no sleep stream day 3', 'Just Chatting', 1620, 0],
+    ['Studio Mia', 'youtube', 410, 'painting live, ask me anything', 'Art', 65, 0], ['chef_rory', 'twitch', 312, 'making ramen from scratch', 'Food & Drink', 48, 1], ['pixelpaws', 'twitch', 96, 'cozy farming sunday', 'Stardew Valley', 182, 1]];
+  function demo() {
+    streams.clear();
+    for (const [n, p, v, t, g, mins, follow] of DEMO) streams.set(p + ':' + n.toLowerCase(), { key: p + ':' + n.toLowerCase(), p, login: n, name: n, title: t, game: g, viewers: v, started: new Date(Date.now() - mins * 60000).toISOString(), thumb: '', pic: '', mature: false, follow: !!follow, mine: !follow || n === 'NovaPlays' });
+    lastCheck = Date.now();
+    note = '';
+    draw();
+  }
+  async function check() {
+    if (settings.demo) { demo(); return; }
+    if (checking) return;
+    checking = true;
+    const got = new Map(), notes = [];
+    const tw = twitchAcct();
+    try {
+      // Twitch: everyone you follow who is live, then the people you picked.
+      if (tw) {
+        if (tw.scopes && !tw.can('user:read:follows')) notes.push('follows');
+        else {
+          let cursor = '';
+          for (let i = 0; i < 3; i++) {
+            const r = await tw.api('GET', '/streams/followed', Object.assign({ user_id: tw.user.id, first: 100 }, cursor ? { after: cursor } : {}));
+            for (const x of r.data || []) { const s = fromTwitch(x); if (s) { s.follow = true; got.set(s.key, s); } }
+            cursor = r.pagination && r.pagination.cursor;
+            if (!cursor) break;
+          }
+        }
+        const mine = settings.watchList.filter((w) => w.p === 'twitch').map((w) => w.name);
+        for (let i = 0; i < mine.length; i += 100) {
+          const q = new URLSearchParams(); for (const n of mine.slice(i, i + 100)) q.append('user_login', n.toLowerCase());
+          const r = await tw.api('GET', '/streams?' + q);
+          for (const x of r.data || []) { const s = fromTwitch(x); if (s) got.set(s.key, Object.assign(got.get(s.key) || s, { mine: true })); }
+        }
+      } else if (settings.watchList.some((w) => w.p === 'twitch') || settings.watchShow !== 'mine') notes.push('twitch');
+    } catch { notes.push('twitchErr'); }
+    // Kick: free, one name at a time.
+    for (const w of settings.watchList.filter((x) => x.p === 'kick')) {
+      try {
+        const r = await fetch('https://kick.com/api/v2/channels/' + encodeURIComponent(w.name.toLowerCase().replace(/_/g, '-')), { credentials: 'omit' });
+        if (r.ok) { const s = fromKick(await r.json(), w.name); if (s) { s.mine = true; got.set(s.key, s); } }
+      } catch { /* checked next time */ }
+    }
+    // YouTube: needs your key; about 2 units a check.
+    const ytList = settings.watchList.filter((x) => x.p === 'youtube');
+    if (ytList.length) {
+      const key = await keyFor('youtube');
+      if (!key) notes.push('youtubeKey');
+      else for (const w of ytList) {
+        try { const s = await youtubeLive(key, w.name); if (s) { s.mine = true; got.set(s.key, s); } } catch { /* checked next time */ }
+      }
+    }
+    // TikTok: needs your Euler Stream key.
+    const ttList = settings.watchList.filter((x) => x.p === 'tiktok');
+    if (ttList.length) {
+      const key = await keyFor('tiktok');
+      if (!key) notes.push('tiktokKey');
+      else for (const w of ttList) {
+        try {
+          const r = await fetch('https://tiktok.eulerstream.com/webcast/room_info?' + new URLSearchParams({ uniqueId: w.name }), { headers: { 'x-api-key': key }, credentials: 'omit' });
+          if (r.status === 429) { notes.push('tiktokLimit'); break; }
+          if (r.ok) { const s = fromTikTok(await r.json(), w.name); if (s) { s.mine = true; got.set(s.key, s); } }
+        } catch { /* checked next time */ }
+      }
+    }
+    const keys = mineKeys();
+    for (const s of got.values()) if (keys.has(s.key)) s.mine = true;
+    // Someone on your list just went live: a short glow when they slide in.
+    for (const s of got.values()) s.fresh = firstDone && s.mine && !seenLive.has(s.key);
+    seenLive = new Set(got.keys());
+    firstDone = true;
+    streams.clear();
+    for (const [k, v] of got) streams.set(k, v);
+    note = notes[0] || '';
+    lastCheck = Date.now();
+    checking = false;
+    await twitchPics(tw);
+    draw();
+  }
+  async function youtubeLive(key, handle) {
+    const api = async (path, q) => { const r = await fetch('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams(q), { headers: { 'X-Goog-Api-Key': key }, credentials: 'omit' }); if (!r.ok) throw new Error(); return r.json(); };
+    let c = ytCache.get(handle);
+    if (!c) {
+      const q = { part: 'snippet,contentDetails' };
+      if (/^UC[\w-]{22}$/.test(handle)) q.id = handle; else q.forHandle = '@' + handle;
+      const ch = ((await api('channels', q)).items || [])[0];
+      if (!ch) return null;
+      c = { uploads: ch.contentDetails.relatedPlaylists.uploads, pic: pic(((ch.snippet.thumbnails || {}).default || {}).url) };
+      ytCache.set(handle, c);
+    }
+    const ids = ((await api('playlistItems', { part: 'contentDetails', playlistId: c.uploads, maxResults: 5 })).items || []).map((x) => x.contentDetails.videoId);
+    if (!ids.length) return null;
+    const v = ((await api('videos', { part: 'snippet,liveStreamingDetails', id: ids.join(',') })).items || []).map((x) => fromYouTube(x, handle)).find(Boolean);
+    if (v) v.pic = c.pic;
+    return v || null;
+  }
+  async function twitchPics(tw) {
+    const need = [...streams.values()].filter((s) => s.p === 'twitch' && !pics.has(s.id) && s.id);
+    for (let i = 0; tw && i < need.length; i += 100) {
+      try {
+        const q = new URLSearchParams(); for (const s of need.slice(i, i + 100)) q.append('id', s.id);
+        const r = await tw.api('GET', '/users?' + q);
+        for (const u of r.data || []) pics.set(u.id, pic(String(u.profile_image_url || '').replace('-300x300.', '-70x70.')));
+      } catch { break; }
+    }
+    for (const s of streams.values()) if (s.p === 'twitch') s.pic = pics.get(s.id) || '';
+  }
+
+  /* ---------- pieces ---------- */
+  const ini = (n) => (String(n).match(/[\p{L}\p{N}]/gu) || ['?']).slice(0, 2).join('').toUpperCase();
+  function face(s, cls) {
+    const letter = () => { const l = el('span', { class: 'wAv letter ' + (cls || '') }, ini(s.name)); l.style.background = 'color-mix(in srgb, ' + COLOR[s.p] + ' 45%, var(--plain))'; return l; };
+    if (!s.pic) return letter();
+    return el('img', { class: 'wAv ' + (cls || ''), alt: '', loading: 'lazy', src: s.pic, on: { error: (e) => e.target.replaceWith(letter()) } });
+  }
+  const mark = (p) => el('i', { class: 'wMk', style: 'background:' + COLOR[p], title: P[p] });
+  const viewers = (s, long) => el('span', { class: 'wVc' }, '● ' + (s.viewers == null ? 'live' : (long ? s.viewers.toLocaleString() + ' viewers' : short(s.viewers))));
+  function actions(s, close) {
+    const b = (t, fn) => el('button', { type: 'button', on: { click: () => { fn(); if (close) close(); } } }, t);
+    const onList = settings.watchList.find((w) => keyOf(w) === s.key);
+    const list = [b('▶ Watch', () => watch(s)), b('↗ Open page', () => go(pageUrl(s)))];
+    const tw = twitchAcct();
+    if (s.p === 'twitch' && tw && s.id && s.id !== tw.user.id) {
+      list.push(b('⤳ Raid them', async () => { if (await MCH.app.ask('Raid ' + s.name + ' from ' + tw.name + '?', 'Raid')) MCH.app.act(() => tw.raid(s.id), 'Raiding ' + s.name + '. Twitch starts it within 90 seconds.'); }));
+      if (typeof tw.shoutout === 'function') list.push(b('📣 Shoutout', () => MCH.app.act(() => tw.shoutout(s.id), s.name + ' got a shoutout')));
+    }
+    list.push(b(onList && onList.pin ? 'Unpin' : '📌 Pin to the top', () => pin(s)));
+    list.push(b(onList ? '☆ Take off My list' : '★ Add to My list', () => (onList ? removeMine(s.key) : addMine(s.p, s.login))));
+    list.push(b('Hide from Live now', () => { settings.watchHide.push(s.key); MCH.saveSettings(); draw(); }));
+    return list;
+  }
+  function pin(s) {
+    let w = settings.watchList.find((x) => keyOf(x) === s.key);
+    if (!w) { w = { p: s.p, name: s.login, pin: false }; settings.watchList.push(w); }
+    w.pin = !w.pin;
+    MCH.saveSettings();
+    draw();
+  }
+  function addMine(p, text) {
+    const n = cleanName(p, text);
+    if (!n) { toast('That does not look like a ' + P[p] + ' name.'); return false; }
+    const k = p + ':' + n.toLowerCase();
+    if (settings.watchList.some((w) => keyOf(w) === k)) { toast(n + ' is already on your list.'); return false; }
+    settings.watchList.push({ p, name: n, pin: false });
+    settings.watchHide = settings.watchHide.filter((x) => x !== k);
+    MCH.saveSettings();
+    const s = streams.get(k); if (s) s.mine = true;
+    draw();
+    schedule(800);
+    return true;
+  }
+  function removeMine(k) {
+    settings.watchList = settings.watchList.filter((w) => keyOf(w) !== k);
+    MCH.saveSettings();
+    const s = streams.get(k); if (s) { s.mine = false; if (!s.follow) streams.delete(k); }
+    draw();
+  }
+  function noteText() {
+    return { follows: 'Sign out of Twitch and in again (Settings > Accounts) so Twitch shows who you follow.', twitch: 'Add your Twitch account to see who you follow.', twitchErr: 'Twitch did not answer. Trying again soon.',
+      youtubeKey: 'YouTube names need your YouTube key. Add it with your YouTube account.', tiktokKey: 'TikTok names need your Euler Stream key. Add it with your TikTok account.', tiktokLimit: 'Euler Stream’s free plan limit is used up for now, so some TikTok names were not checked.' }[note] || '';
+  }
+
+  /* ---------- the Live now tab ---------- */
+  function page(body) {
+    const list = shown(), base = [...streams.values()].filter((s) => settings.watchShow === 'all' || (settings.watchShow === 'following' ? s.follow : s.mine));
+    const chips = el('div', { class: 'wChips' }, ...['all', 'twitch', 'kick', 'youtube', 'tiktok'].map((p) => {
+      const n = base.filter((s) => p === 'all' || s.p === p).length;
+      const c = el('button', { type: 'button', class: 'wChip' + (plat === p ? ' on' : ''), on: { click: () => { plat = p; open = null; draw(); } } }, p === 'all' ? '' : mark(p), p === 'all' ? 'All' : P[p], el('span', { class: 'n' }, String(n)));
+      c.setAttribute('aria-pressed', String(plat === p));
+      return c;
+    }));
+    const seg = el('div', { class: 'wSeg', role: 'group', 'aria-label': 'Who' }, ...[['all', 'Everyone'], ['following', 'Following'], ['mine', 'My list']].map(([v, t]) => {
+      const b = el('button', { type: 'button', class: settings.watchShow === v ? 'on' : '', on: { click: () => { settings.watchShow = v; MCH.saveSettings(); draw(); } } }, t);
+      b.setAttribute('aria-pressed', String(settings.watchShow === v));
+      return b;
+    }));
+    const f = el('input', { type: 'search', class: 'wFind', placeholder: 'Find a streamer', value: find, 'aria-label': 'Find a streamer' });
+    f.addEventListener('input', () => { find = f.value; drawList(); });
+    const items = el('div', { class: 'wList' });
+    const drawList = () => {
+      const l = shown().filter((s) => plat === 'all' || s.p === plat);
+      items.replaceChildren(...(l.length ? l.map(card) : [el('p', { class: 'wEmpty' }, checking && !lastCheck ? 'Checking who is live…' : streams.size ? 'Nobody here is live right now.' : 'Nobody you follow or picked is live right now.')]));
+    };
+    drawList();
+    const n = noteText();
+    body.append(chips, el('div', { class: 'wTools' }, seg, el('button', { type: 'button', class: 'wPickBtn', on: { click: () => { picking = true; draw(); } } }, 'Choose who')),
+      el('div', { class: 'wTools' }, f, el('button', { type: 'button', title: 'Check now', 'aria-label': 'Check now', on: { click: () => check() } }, '↻')),
+      n ? el('p', { class: 'warn wNote' }, n) : '', items,
+      el('p', { class: 'dim wFoot' }, lastCheck ? 'Checked ' + new Date(lastCheck).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Checks every ' + settings.watchEvery + ' min while this or the watch list shows.' : ''));
+    if (picking) body.append(picker());
+    void list;
+  }
+  function card(s) {
+    const isOpen = open === s.key, onList = settings.watchList.find((w) => keyOf(w) === s.key);
+    const thumb = el('div', { class: 'wThumb', style: 'background:' + COLOR[s.p] + '33' }, s.thumb ? el('img', { alt: '', loading: 'lazy', src: s.thumb + (s.p === 'twitch' ? '?t=' + Math.floor(lastCheck / 300000) : ''), on: { error: (e) => e.target.remove() } }) : '', el('span', { class: 'wLive' }, 'LIVE'), s.started ? el('span', { class: 'wUp' }, since(s.started, Date.now())) : '');
+    const c = el('div', { class: 'wCard' + (isOpen ? ' open' : '') + (s.fresh ? ' fresh' : '') },
+      el('button', { type: 'button', class: 'wMain', 'aria-expanded': String(isOpen), on: { click: () => { open = isOpen ? null : s.key; draw(); } } }, thumb,
+        el('span', { class: 'wInfo' }, el('span', { class: 'wWho' }, face(s), el('b', {}, s.name), mark(s.p), onList && onList.pin ? el('span', { class: 'wPin', title: 'Pinned' }, '📌') : onList ? el('span', { class: 'wStar', title: 'On My list' }, '★') : ''),
+          el('span', { class: 'wVcLine' }, viewers(s, true), s.started ? ' · ' + since(s.started, Date.now()) : ''), el('span', { class: 'wTi' }, s.title), s.game ? el('span', { class: 'wGame' }, s.game) : '')),
+      isOpen ? el('div', { class: 'wActs' }, ...actions(s, () => { open = null; draw(); })) : '');
+    return c;
+  }
+  function picker() {
+    const sel = el('select', { 'aria-label': 'Platform' }, ...Object.entries(P).map(([v, t]) => el('option', { value: v }, t)));
+    const name = el('input', { type: 'text', placeholder: '@name or link', 'aria-label': 'Name or link', spellcheck: 'false' });
+    const add = () => { if (addMine(sel.value, name.value)) name.value = ''; };
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+    const hidden = settings.watchHide.map((k) => el('div', { class: 'wRow' }, el('span', {}, k.split(':').slice(1).join(':')), el('small', {}, P[k.split(':')[0]] || ''), el('button', { type: 'button', on: { click: () => { settings.watchHide = settings.watchHide.filter((x) => x !== k); MCH.saveSettings(); draw(); } } }, 'Show again')));
+    return el('div', { class: 'wPick' },
+      el('div', { class: 'row head' }, el('h3', {}, 'Choose who shows'), el('button', { type: 'button', class: 'primary', on: { click: () => { picking = false; draw(); } } }, 'Done')),
+      el('p', { class: 'dim' }, 'My list is the people you pick, on any platform. Following comes from Twitch by itself. Kick is free to check; YouTube and TikTok names use your own key.'),
+      el('div', { class: 'wAdd' }, sel, name, el('button', { type: 'button', on: { click: add } }, 'Add')),
+      ...settings.watchList.map((w) => {
+        const c = el('input', { type: 'checkbox', checked: w.pin, 'aria-label': 'Pin ' + w.name });
+        c.addEventListener('change', () => { w.pin = c.checked; MCH.saveSettings(); });
+        return el('div', { class: 'wRow' }, mark(w.p), el('span', {}, w.name), el('label', { class: 'check' }, c, 'Pinned'), el('button', { type: 'button', 'aria-label': 'Remove ' + w.name, on: { click: () => removeMine(keyOf(w)) } }, '✕'));
+      }),
+      settings.watchList.length ? '' : el('p', { class: 'dim' }, 'Nobody added yet.'),
+      hidden.length ? el('h4', {}, 'Hidden') : '', ...hidden);
+  }
+  function openTab() {
+    tabOpen = true;
+    openPage(() => { const body = el('div', { class: 'wPage' }); page(body); return [head('Live now'), body]; }, 'live');
+    if (!lastCheck || Date.now() - lastCheck > 60000) check();
+  }
+
+  /* ---------- the watch list beside chat ---------- */
+  function drawStrip() {
+    const on = settings.watchOn && settings.watchStrip !== 'off' && !document.body.classList.contains('activityOnly');
+    const l = on ? shown() : [];
+    document.body.classList.toggle('watching', on && l.length > 0);
+    strip.className = (settings.watchWide ? 'wide' : '') + (settings.watchStrip === 'left' ? ' left' : '');
+    if (!on || !l.length) { strip.replaceChildren(); flyKey = null; return; }
+    const wide = el('button', { type: 'button', title: settings.watchWide ? 'Slim' : 'Wide', 'aria-label': settings.watchWide ? 'Make it slim' : 'Make it wide', on: { click: () => { settings.watchWide = !settings.watchWide; MCH.saveSettings(); drawStrip(); } } }, '⇔');
+    const hide = el('button', { type: 'button', title: 'Hide the watch list', 'aria-label': 'Hide the watch list', on: { click: () => { settings.watchStrip = 'off'; MCH.saveSettings(); drawStrip(); toast('Watch list hidden. Turn it back on in Settings > Layout and tabs > Live now.'); } } }, '«');
+    const fly = flyKey && l.find((s) => s.key === flyKey);
+    strip.replaceChildren(
+      el('div', { class: 'wsHead' }, el('button', { type: 'button', class: 'wsTitle', title: 'Open Live now', on: { click: openTab } }, 'LIVE ' + l.length), wide, hide),
+      el('div', { class: 'wsList' }, ...l.map((s) => {
+        const b = el('button', { type: 'button', class: 'wsItem' + (s.key === flyKey ? ' on' : '') + (s.fresh ? ' fresh' : ''), title: s.name + ' · ' + (s.viewers == null ? 'live' : s.viewers.toLocaleString() + ' viewers'), on: { click: () => { flyKey = flyKey === s.key ? null : s.key; drawStrip(); } } },
+          el('span', { class: 'wsRing' }, face(s), mark(s.p)), el('span', { class: 'wsVc' }, short(s.viewers) || 'live'),
+          el('span', { class: 'wsName' }, el('b', {}, s.name), viewers(s, true)));
+        return b;
+      })),
+      fly ? el('div', { class: 'wsFly', role: 'dialog', 'aria-label': fly.name },
+        el('div', { class: 'wWho' }, face(fly), el('b', {}, fly.name), mark(fly.p)),
+        el('div', { class: 'wVcLine' }, viewers(fly, true), fly.started ? ' · live ' + since(fly.started, Date.now()) : ''),
+        el('div', { class: 'wTi' }, fly.title), el('div', { class: 'wGame' }, P[fly.p] + (fly.game ? ' · ' + fly.game : '')),
+        el('div', { class: 'wActs' }, ...actions(fly, () => { flyKey = null; drawStrip(); }))) : '');
+  }
+  document.addEventListener('click', (e) => { if (flyKey && e.target.isConnected && !strip.contains(e.target)) { flyKey = null; drawStrip(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && flyKey) { flyKey = null; drawStrip(); } });
+
+  function draw() {
+    tabBtn.querySelector('b').textContent = streams.size ? String(shown().length || '') : '';
+    tabBtn.classList.toggle('wDot', settings.watchDot && [...streams.values()].some((s) => s.fresh));
+    drawStrip();
+    if (tabOpen && MCH.app.pageIs && MCH.app.pageIs('live')) MCH.app.renderPanel();
+  }
+
+  /* ---------- settings ---------- */
+  function settingsSection() {
+    const choose = (label, key, opts, after) => {
+      const s = el('select', { 'aria-label': label }, ...opts.map(([v, t]) => el('option', { value: v, selected: settings[key] === v }, t)));
+      s.addEventListener('change', () => { settings[key] = typeof settings[key] === 'number' ? Number(s.value) : s.value; MCH.saveSettings(); if (after) after(); draw(); });
+      return el('label', { class: 'pickRow' }, el('span', {}, label), s);
+    };
+    const check = (label, key, after) => { const c = el('input', { type: 'checkbox', checked: settings[key] }); c.addEventListener('change', () => { settings[key] = c.checked; MCH.saveSettings(); if (after) after(); draw(); }); return el('label', { class: 'check' }, c, label); };
+    return section('Live now',
+      el('p', { class: 'dim' }, 'Who is live right now: everyone you follow on Twitch, and the people you pick on Twitch, Kick, YouTube and TikTok. Watch opens their stream in its own window, so it never shows on your stream.'),
+      check('Show the Live now tab', 'watchOn', () => MCH.app.arrangeTabs()),
+      choose('Watch list beside chat', 'watchStrip', [['right', 'On the right'], ['left', 'On the left'], ['off', 'Off']]),
+      check('Wide watch list (with names)', 'watchWide'),
+      choose('Start on', 'watchShow', [['all', 'Everyone'], ['following', 'Following on Twitch'], ['mine', 'My list']]),
+      choose('Check every', 'watchEvery', [[1, '1 minute'], [2, '2 minutes'], [5, '5 minutes']], () => schedule(1000)),
+      check('Show mature streams', 'watchMature'),
+      check('A dot on the tab when someone on My list goes live', 'watchDot'),
+      el('p', { class: 'dim' }, 'It only checks while the tab or the watch list shows, and loads nothing until you press Watch. Seeing who you follow on Twitch needs one new Twitch sign-in from version 0.19.2.'));
+  }
+
+  tabBtn.addEventListener('click', openTab);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted() && Date.now() - lastCheck > settings.watchEvery * 60000) check(); });
+  MCH.watch = { open: openTab, settingsSection, draw, close: () => { tabOpen = false; }, check };
+  schedule(settings.demo ? 1500 : 6000);
+  draw();
+})();

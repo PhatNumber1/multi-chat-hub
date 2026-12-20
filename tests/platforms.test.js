@@ -41,7 +41,12 @@ test('names, links and IDs are understood, and nonsense is refused', () => {
   assert.equal(youtubeTarget('UC' + 'a'.repeat(22)).channel, 'UC' + 'a'.repeat(22));
   assert.equal(youtubeTarget('https://www.youtube.com/channel/UC' + 'a'.repeat(22)).channel, 'UC' + 'a'.repeat(22));
   assert.equal(clean('youtube', ''), null);
-  assert.equal(linkUrl('instagram', '@me.too'), 'https://www.instagram.com/me.too');
+  assert.equal(linkUrl('x', '@me.too'), 'https://x.com/me.too');
+  assert.equal(clean('instagram', 'https://www.instagram.com/me.too/'), 'me.too');
+  assert.equal(clean('facebook', 'My Cool Page'), 'My Cool Page');
+  assert.equal(clean('facebook', 'https://www.facebook.com/mycoolpage'), 'mycoolpage');
+  assert.equal(clean('rumble', 'https://rumble.com/c/Some-One'), 'Some-One');
+  assert.equal(clean('rumble', 'two words'), null);
   assert.equal(linkUrl('other', 'me'), null);
   assert.equal(linkUrl('other', 'javascript:alert(1)'), null);
   assert.equal(linkUrl('other', 'http://plain.example'), null);
@@ -292,4 +297,93 @@ test('one TikTok LIVE is followed through drops, restarts and a late start, and 
   assert.equal([a.live.room, a.live.coins, a.live.comments, a.live.likes].join(), '8002345,0,1,');
   a.count('WebcastChatMessage', room('<bad>'));
   assert.equal(a.live.room, '8002345');
+});
+
+const page = { id: '77', name: 'My Page', access_token: 'PAGE', instagram_business_account: { id: '99', username: 'me.ig' } };
+test('Facebook finds the Page, its live video, and reads each comment once', async () => {
+  let comments = [{ id: 'c1', message: 'hi', created_time: '2026-01-01T00:00:01+0000', from: { id: 'u1', name: 'Ann' } }];
+  const w = world((u) => {
+    if (u.pathname.endsWith('/me/accounts')) return [200, { data: [page] }];
+    if (u.pathname.endsWith('/77/live_videos')) return [200, { data: [{ id: 'v1', live_views: 31, title: 'Hello' }] }];
+    if (u.pathname.endsWith('/v1/comments')) return [200, { data: comments }];
+    return [500, {}];
+  });
+  let kept = null;
+  const a = new w.P.MetaAccount({ id: 'f', platform: 'facebook', channel: 'my page' }, w.emit, { token: 'USER', pages: [], keep: (p) => { kept = p; } });
+  a.start();
+  await w.settle(); await w.settle();
+  assert.equal(a.status, 'ok');
+  assert.equal(a.viewers, 31);
+  assert.equal(a.name, 'My Page');
+  assert.equal(kept[0].token, 'PAGE');
+  assert.ok(w.calls.some((c) => /access_token=PAGE/.test(c.url) && /live_videos/.test(c.url)));
+  assert.deepEqual(w.of('message').map((m) => m.name + ': ' + m.parts[0].text), ['Ann: hi']);
+  comments = comments.concat([{ id: 'c2', message: 'yo', created_time: '2026-01-01T00:00:05+0000', from: { id: 'u2', name: 'Bo' } }]);
+  await w.fire(3000);
+  assert.deepEqual(w.of('message').map((m) => m.parts[0].text), ['hi', 'yo']);
+});
+
+test('Facebook keeps working on saved Page tokens when the long token runs out, and says when the token is bad', async () => {
+  const w = world((u) => (u.pathname.endsWith('/me/accounts') ? [400, { error: { code: 190, message: 'expired' } }] : u.pathname.endsWith('/live_videos') ? [200, { data: [] }] : [500, {}]));
+  const a = new w.P.MetaAccount({ id: 'f', platform: 'facebook', channel: 'My Page' }, w.emit, { token: 'OLD', pages: [{ id: '77', name: 'My Page', token: 'PAGE', ig: null }] });
+  a.start();
+  await w.settle(); await w.settle();
+  assert.equal(a.status, 'ok');
+  assert.match(a.note, /Not live/);
+  const b = new w.P.MetaAccount({ id: 'g', platform: 'facebook', channel: 'My Page' }, w.emit, { token: 'OLD', pages: [] });
+  b.start();
+  await w.settle();
+  assert.equal(b.status, 'error');
+  assert.match(b.note, /did not accept the token/);
+});
+
+test('Instagram reads live comments through the linked Page, with no viewer count', async () => {
+  const w = world((u) => {
+    if (u.pathname.endsWith('/me/accounts')) return [200, { data: [page] }];
+    if (u.pathname.endsWith('/99/live_media')) return [200, { data: [{ id: 'm1' }] }];
+    if (u.pathname.endsWith('/m1/comments')) return [200, { data: [{ id: 'k2', text: 'second', username: 'zed', timestamp: '2026-01-01T00:00:09+0000' }, { id: 'k1', text: 'first', username: 'amy', timestamp: '2026-01-01T00:00:02+0000' }] }];
+    return [500, {}];
+  });
+  const a = new w.P.MetaAccount({ id: 'i', platform: 'instagram', channel: '@me.ig' }, w.emit, { token: 'USER', pages: [] });
+  a.start();
+  await w.settle(); await w.settle();
+  assert.equal(a.status, 'ok');
+  assert.equal(a.viewers, null);
+  assert.equal(a.noViewers, true);
+  assert.deepEqual(w.of('message').map((m) => m.name + ': ' + m.parts[0].text), ['amy: first', 'zed: second']);
+  assert.ok(waits(w).includes(5000));
+});
+
+test('Rumble uses the helper when Rumble blocks the dock, shows chat, and turns Rants and follows into activity', async () => {
+  let data = { username: 'Me', livestreams: [{ is_live: true, watching_now: 8, chat: { recent_messages: [{ username: 'old', text: 'before', created_on: '2026-01-01T00:00:00' }], recent_rants: [] } }], followers: { recent_followers: [{ username: 'f0', followed_on: '2026-01-01T00:00:00' }] } };
+  const w = world((u) => (u.hostname === 'rumble.com' ? [0] : u.hostname === '127.0.0.1' ? [200, data] : [500, {}]));
+  w.ctx.MCH.activityCore = { fromRumble: (k, x) => ({ kind: k, who: x.username }) };
+  const a = new w.P.RumbleAccount({ id: 'r', platform: 'rumble', channel: 'Me' }, w.emit, 'https://rumble.com/-livestream-api/get-data?key=ABCdef123_-');
+  a.start();
+  await w.settle(); await w.settle();
+  assert.equal(a.via, 'helper');
+  assert.match(w.calls.at(-1).url, /^http:\/\/127\.0\.0\.1:47823\/rumble\?key=ABCdef123_-$/);
+  assert.equal(a.viewers, 8);
+  assert.match(a.note, /helper/);
+  assert.deepEqual(w.of('message').map((m) => m.parts[0].text), ['before']);
+  assert.equal(w.of('activity').length, 0); // what was there before is not replayed
+  data = JSON.parse(JSON.stringify(data));
+  data.livestreams[0].chat.recent_rants = [{ username: 'rich', text: 'take my money', amount_dollars: 5, created_on: '2026-01-01T00:01:00' }];
+  data.livestreams[0].chat.recent_messages.push({ username: 'rich', text: 'take my money', created_on: '2026-01-01T00:01:00' }, { username: 'ann', text: 'hello', created_on: '2026-01-01T00:01:01' });
+  data.followers.recent_followers.push({ username: 'f1', followed_on: '2026-01-01T00:01:02' });
+  await w.fire(4000);
+  assert.deepEqual(w.of('message').map((m) => m.parts[0].text), ['before', 'take my money', 'hello']);
+  assert.deepEqual(w.of('activity').map((x) => x.event.kind + ' ' + x.event.who), ['follow f1', 'rant rich']);
+});
+
+test('Rumble says what is wrong when neither way works, and refuses a bad link', async () => {
+  const w = world(() => [0]);
+  const a = new w.P.RumbleAccount({ id: 'r', platform: 'rumble', channel: 'Me' }, w.emit, 'ABCdef123');
+  a.start();
+  await w.settle();
+  assert.equal(a.status, 'error');
+  assert.match(a.note, /helper/);
+  const b = new w.P.RumbleAccount({ id: 's', platform: 'rumble', channel: 'Me' }, w.emit, 'not a key!');
+  b.start();
+  assert.equal(b.status, 'error');
 });

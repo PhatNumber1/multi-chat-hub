@@ -173,7 +173,7 @@
 
   /* ---------- shared pieces ---------- */
 
-  const COLOR = { twitch: '#a970ff', tiktok: '#2bb8c4', kick: '#53d72f', youtube: '#ff5c5c' };
+  const COLOR = { twitch: '#a970ff', tiktok: '#2bb8c4', kick: '#53d72f', youtube: '#ff5c5c', facebook: '#4c8dff', instagram: '#e1306c', rumble: '#85c742' };
   const real = () => MCH.app.boxes();
   const chatBtn = (a) => {
     if (a.link) return el('button', { type: 'button', class: 'chatBtn', title: 'Open ' + label(a), 'aria-label': 'Open ' + label(a), on: { click: () => window.open(a.link, '_blank', 'noopener') } }, MCH.icon('link'));

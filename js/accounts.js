@@ -3,12 +3,13 @@
   // Adding, connecting and setting up stream accounts.
   const { el, settings } = MCH;
   const { accounts, ask, toast, openPage, closePanel, renderPanel, renderTop, head, logo, color, backRow, boot, add: start, drop, emit, cfgOf, label, applyShown, applyLook } = MCH.app;
-  const { INFO, KickAccount, YouTubeAccount, TikTokAccount, StillAccount, clean, youtubeHours } = MCH.platforms;
+  const { INFO, KickAccount, YouTubeAccount, TikTokAccount, MetaAccount, RumbleAccount, StillAccount, clean, youtubeHours } = MCH.platforms;
   let login = null; // Twitch sign-in in progress: { id, cancelled, code, uri, error }
   let openId = null, adding = null;
 
   const secretOf = (c) => (c.id === 'twitch' ? 'twitch' : 'acct.' + c.id); // 'twitch' is the sign-in from before 0.5.0
-  const keyName = (p) => 'key.' + p;
+  const keyName = (p) => 'key.' + ((INFO[p] && INFO[p].keyAs) || p); // Facebook and Instagram share one Meta token
+  const sameKey = (a, b) => keyName(a) === keyName(b);
   const newId = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
   const save = () => MCH.saveSettings();
   const find = (id) => settings.accounts.find((c) => c.id === id);
@@ -26,9 +27,19 @@
       const a = new MCH.twitch.TwitchAccount(token, emit, secretOf(c));
       return Object.assign(a, { id: c.id, cfg: c, name: c.channel || 'Twitch' });
     }
+    // Boxes from before 0.19.0 kept a link here, when these were link only.
+    if (/^https:\/\//i.test(c.channel) && c.platform !== 'youtube') { const v = clean(c.platform, c.channel); if (v) { c.channel = v; save(); } }
     const key = await MCH.secrets.get(keyName(c.platform));
     if (!key) return new StillAccount(c, 'error', 'Add your ' + INFO[c.platform].key);
-    return c.platform === 'youtube' ? new YouTubeAccount(c, emit, key) : new TikTokAccount(c, emit, key);
+    if (c.platform === 'youtube') return new YouTubeAccount(c, emit, key);
+    if (c.platform === 'rumble') return new RumbleAccount(c, emit, key);
+    if (INFO[c.platform].keyAs === 'meta') {
+      // Page tokens made from a person's token keep working after that token runs out, so they are kept too.
+      const pages = await MCH.secrets.get('key.metaPages');
+      const keep = (list) => { const v = list.map((x) => ({ id: x.id, name: x.name, username: x.username, token: x.token, ig: x.ig })); if (JSON.stringify(v) !== JSON.stringify(pages)) MCH.secrets.set('key.metaPages', v); };
+      return new MetaAccount(c, emit, { token: key, pages: Array.isArray(pages) ? pages : [], keep });
+    }
+    return new TikTokAccount(c, emit, key);
   }
   const tries = new Map(); // a newer connect or disconnect cancels an older one
   async function connect(c, still) {
@@ -253,8 +264,9 @@
         more.push(el('label', {}, info.key, key), el('p', { class: 'dim keyHelp' }, info.how + ' ', el('a', { href: KEY_PAGE[c.platform], on: { click: (e) => { e.preventDefault(); window.open(KEY_PAGE[c.platform], '_blank', 'noopener'); } } }, 'Get your free key')), el('div', { class: 'row left' }, button('Save key', async () => {
           if (!key.value.trim()) { toast('Paste the key first.'); return; }
           await MCH.secrets.set(keyName(c.platform), key.value.trim());
-          for (const x of settings.accounts) if (x.platform === c.platform && x.on) connect(x);
-          toast('Key saved for every ' + info.name + ' account');
+          if (info.keyAs === 'meta') await MCH.secrets.del('key.metaPages');
+          for (const x of settings.accounts) if (sameKey(x.platform, c.platform) && x.on) connect(x);
+          toast(info.keyAs === 'meta' ? 'Token saved for every Facebook and Instagram account' : 'Key saved for every ' + info.name + ' account');
           renderPanel();
         })));
       }
@@ -281,7 +293,7 @@
     }
     return kids;
   }
-  const KEY_PAGE = { tiktok: 'https://www.eulerstream.com/dashboard', youtube: 'https://console.cloud.google.com/apis/credentials' };
+  const KEY_PAGE = { tiktok: 'https://www.eulerstream.com/dashboard', youtube: 'https://console.cloud.google.com/apis/credentials', facebook: 'https://developers.facebook.com/tools/explorer/', instagram: 'https://developers.facebook.com/tools/explorer/', rumble: 'https://rumble.com/account/livestream-api' };
   function linksFor(c, a) {
     const ch = (c.channel || '').trim(), enc = encodeURIComponent;
     switch (c.platform) {
@@ -307,6 +319,21 @@
           ['Turn on YouTube Data API', MCH.platforms.INFO.youtube.get, 'Needed once for the key to work'],
         ];
       }
+      case 'facebook': return [
+        ...(ch ? [['Your Facebook Page', 'https://www.facebook.com/' + enc(ch.replace(/\s+/g, ''))]] : []),
+        ['Live Producer', 'https://www.facebook.com/live/producer', 'Go live and see your stream key'],
+        ['Graph API Explorer', KEY_PAGE.facebook, 'Make a new Meta token'],
+        ['Your Meta apps', 'https://developers.facebook.com/apps/', 'The free app the token comes from'],
+      ];
+      case 'instagram': return [
+        ...(ch ? [['Your Instagram', 'https://www.instagram.com/' + enc(ch)]] : []),
+        ['Instagram Live Producer', 'https://www.instagram.com/live/producer/', 'Stream key for going live from OBS'],
+        ['Graph API Explorer', KEY_PAGE.instagram, 'Make a new Meta token'],
+      ];
+      case 'rumble': return [
+        ...(ch ? [['Your Rumble channel', 'https://rumble.com/c/' + enc(ch)]] : []),
+        ['Rumble Live Stream API', KEY_PAGE.rumble, 'Make or copy your link'],
+      ];
       case 'kick': return [
         ...(ch ? [['Your Kick channel', 'https://kick.com/' + enc(ch.toLowerCase().replace(/_/g, '-'))]] : []),
         ['Kick dashboard', 'https://dashboard.kick.com/', 'Stream key and stream settings'],
@@ -336,7 +363,7 @@
     save();
     if (INFO[c.platform].kind === 'signin') await MCH.secrets.del(secretOf(c));
     // A key is shared, so it goes when the last account using it goes.
-    if (INFO[c.platform].kind === 'key' && !settings.accounts.some((x) => x.platform === c.platform)) await MCH.secrets.del(keyName(c.platform));
+    if (INFO[c.platform].kind === 'key' && !settings.accounts.some((x) => sameKey(x.platform, c.platform))) { await MCH.secrets.del(keyName(c.platform)); if (INFO[c.platform].keyAs === 'meta') await MCH.secrets.del('key.metaPages'); }
     renderTop();
     if (stay) return;
     closePanel();
@@ -364,6 +391,25 @@
       if (key && INFO[p].kind === 'key') await MCH.secrets.set(keyName(p), key);
       if (!ch || have(p, ch)) continue;
       settings.accounts.push(MCH.look.oneAccount({ id: newId(), platform: p, channel: ch })); n++;
+    }
+    // Setup 0.19.0 and later: the rest of the accounts, in the order picked there.
+    for (const a of got.list || []) {
+      if (a.p === 'twitch') continue;
+      const ch = clean(a.p, a.name);
+      if (!ch || have(a.p, ch)) continue;
+      settings.accounts.push(MCH.look.oneAccount({ id: newId(), platform: a.p, channel: ch })); n++;
+    }
+    for (const [k, v] of Object.entries(got.keys || {})) await MCH.secrets.set('key.' + k, v);
+    if (got.list) {
+      const at = (c) => { const i = got.list.findIndex((a) => a.p === c.platform && (a.p === 'twitch' ? a.name : clean(a.p, a.name) || '').toLowerCase() === c.channel.toLowerCase()); return i < 0 ? 999 : i; };
+      settings.accounts.sort((a, b) => at(a) - at(b));
+    }
+    const look = got.look;
+    if (look) {
+      if (look.theme && MCH.themes && MCH.themes.BUILT[look.theme]) settings.theme = look.theme;
+      if (['boxes', 'scoreboard', 'switcher', 'rows'].includes(look.layout)) settings.boxLayout = look.layout;
+      if (typeof look.split === 'boolean') settings.split = look.split;
+      applyLook();
     }
     save();
     if (n) toast(n === 1 ? 'Added the account from setup' : 'Added ' + n + ' accounts from setup');
@@ -394,7 +440,7 @@
     for (const c of settings.accounts) {
       if (!c.on || MCH.platforms.INFO[c.platform].kind === 'link') continue;
       const a = accounts.find((x) => x.id === c.id);
-      if (!a || a.status !== 'ok' || (c.platform !== 'twitch' && a.viewers == null)) { connect(c); n++; }
+      if (!a || a.status !== 'ok' || (c.platform !== 'twitch' && !a.noViewers && a.viewers == null)) { connect(c); n++; }
     }
     return n;
   }

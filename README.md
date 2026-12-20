@@ -2,14 +2,14 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.18.0.** Twitch, Kick, YouTube and TikTok in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.19.2.** Twitch, Kick, YouTube, TikTok, Facebook, Instagram and Rumble in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.18.0.exe` from the Releases page and pick **First time setup**. A bar shows the install, then **Your accounts** lets you sign in to Twitch with a code and type your TikTok, Kick and YouTube names (and keys, with a How to get the key guide for each), so the dock is ready the first time OBS opens. Every account can be skipped. Older versions are under [All versions](#all-versions).
+2. Run `MultiChatHub-Setup-0.19.2.exe` from the Releases page and pick **First time setup**. A bar shows the install, then you add your accounts one at a time (Twitch with a code, TikTok, Kick, YouTube, Facebook, Instagram, Rumble, X or any link, each with a How to get the key guide), put them in order and pick a style, so the dock is ready the first time OBS opens. Every step can be skipped. Older versions are under [All versions](#all-versions).
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again and pick **Update** (just a progress bar, everything kept) or **Uninstall** (removes everything: the files, both docks, and the dock's saved sign-ins, keys and chat history; your other docks are not touched). It is not signed yet, so Windows may show a warning.
@@ -22,6 +22,7 @@ Every version can still be downloaded. Newest first. To go back to an older one,
 
 | Version | Date | What's new | Download |
 |---|---|---|---|
+| 0.19.2 | 2026-12-20 | Live now tab and watch list with viewer counts; bigger profile pictures; guided setup (accounts, order, style); TikTok Go Live for several accounts; cleaner Activity bar with sounds per kind and platform; Facebook, Instagram and Rumble chat; Trovo removed (it shut down) | [MultiChatHub-Setup-0.19.2.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.19.2/MultiChatHub-Setup-0.19.2.exe) |
 | 0.18.0 | 2026-12-04 | New setup: install bar and sign in to every account during setup; the dock no longer shifts by itself; Dock size slider | [MultiChatHub-Setup-0.18.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.18.0/MultiChatHub-Setup-0.18.0.exe) |
 | 0.17.2 | 2026-12-04 | Effects slow down while live and pause by themselves if OBS misses frames | [MultiChatHub-Setup-0.17.2.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.17.2/MultiChatHub-Setup-0.17.2.exe) |
 | 0.17.1 | 2026-12-04 | Long sound for bigger gifts, sounds per account, Activity platform tabs, 16 new themes | [MultiChatHub-Setup-0.17.1.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.17.1/MultiChatHub-Setup-0.17.1.exe) |
@@ -69,11 +70,16 @@ Choose **+** at the top of the dock.
 | Kick | Chat and viewers, read-only | The channel name |
 | YouTube | Chat and viewers, read-only | Your own free YouTube API key |
 | TikTok | Chat, viewers and profile numbers, read-only | Your own free Euler Stream key |
-| Instagram, Facebook, Rumble, Trovo, X, other | A box that opens the page | A name or link |
+| Facebook | Comments and viewers from your Page, read-only | Your own free Meta token |
+| Instagram | Live comments, read-only | A professional account linked to a Facebook Page, and the same Meta token |
+| Rumble | Chat, Rants, follows and subs, read-only | Your Rumble Live Stream API link (the setup's small helper reads it) |
+| X, other | A box that opens the page | A name or link |
 
 - The **chat bubble** on a box shows or hides that account's chat.
 - Click an account's name for its own settings: nickname, colors, background and hidden words.
-- Instagram sends live comments only to a web server with an app Meta approved, so a dock inside OBS cannot read them.
+- Facebook and Instagram use your own Meta app, which only you use, so Meta does not need to review it. Comments arrive a few seconds late. Help in the dock has every step.
+- Rumble does not let OBS docks read its Live Stream API, so setup installs a tiny helper (MultiChatHubHelper.exe) that starts with Windows, listens only on this PC, and only ever reads that one Rumble link for the dock. Uninstall removes it.
+- Trovo shut down its live streaming in June 2026, so it is gone from the list.
 - Kick and TikTok use unofficial connections. They can stop working when those sites change something.
 
 ### Twitch
@@ -149,10 +155,12 @@ The Go Live button controls OBS itself: its stream, recording, replay buffer and
 - **Raid Random settings** (Settings > Go Live, Raid and Ads > Raid Random): a viewer range or close to yours, a follower range, category and language (only yours, yours first, or any), how long they have been live, skip mature streams, don't repeat a raid for 7 or 30 days, random or closest to your size, a **Try these first** list and a **Never raid** list.
 - **Raid speed:** a goodbye countdown before the raid starts (up to 1 minute), a **Raid Now on Twitch** button, and how soon your stream ends after the raid. Twitch holds every raid for up to 90 seconds and lets no app skip that; the button opens your Twitch chat, where Twitch's own Raid Now sends it at once.
 - **Today's numbers** under your accounts are chosen in Settings > Numbers.
+- **Live now:** a tab with everyone live that you follow on Twitch plus the people you pick on Twitch, Kick, YouTube and TikTok, with viewer counts. A slim **watch list** beside chat shows the same people as pictures with viewer counts. Watch opens their stream in its own window, never on your stream.
+- **Profile pictures:** click one in chat to see it big, with quick buttons.
 - **Raid history:** everyone you raided, newest first, with their picture, how many viewers you sent, how many they had, their category, and whether it went through, was cancelled or was not accepted. Totals at the top, Raided / Not raided, search, and a menu on each to open their page, add them to Try these first or Never raid, or copy the name. Open it from the Activity tab, the Raid Random settings or right after a raid. The last 500 raids stay on this PC; raids you start on Twitch itself are added while the dock is open.
 - **End buttons:** each live account has a small red **End**. It asks "End? Yes / No" in the same row (or ends at once if "Ask before starting or ending one stream" is off) and stops only that account's OBS stream. Which stream each account ends is found from the stream's name and can be changed in Settings > Go Live, Raid and Ads > End buttons.
 - **Ads** (Settings > Go Live, Raid and Ads): a length slider for ads you run yourself, your next automatic ad with snoozes left, and Snooze. Twitch's own ad schedule is changed in its Creator Dashboard.
-- **TikTok Go Live** in your Start menu puts a new TikTok stream key into Aitum Stream Suite and goes live.
+- **TikTok Go Live** in your Start menu handles TikTok's new key each time, for one TikTok account or several. Each account has its own Live Center window (Edge or Chrome) so sign-ins never mix, and streams to an Aitum Stream Suite output or OBS's own stream. Copy each key, and the dock starts every stream after one countdown. Keys are never saved.
 
 ![Ads](docs/ads.png)
 
