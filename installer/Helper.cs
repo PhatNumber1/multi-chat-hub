@@ -1,6 +1,7 @@
 // Multi Chat Hub helper. Rumble does not let an OBS dock read its Live Stream API, so this
 // small program reads it for the dock and hands it over on this PC only (127.0.0.1).
-// It has no window, answers only the dock, and can only ever fetch Rumble's Live Stream API.
+// It has no window, answers only the dock, and can only ever fetch Rumble's Live Stream API
+// and YouTube's public video feed of a channel (to see who you subscribe to is live, for free).
 using System;
 using System.IO;
 using System.Net;
@@ -18,6 +19,8 @@ static class Helper
 {
     public const int Port = 47823;
     static readonly Regex KeyRe = new Regex(@"^/rumble\?key=([A-Za-z0-9_-]{8,200})$");
+    static readonly Regex FeedRe = new Regex(@"^/ytfeed\?channel=(UC[A-Za-z0-9_-]{22})$");
+    static readonly Regex VideoRe = new Regex(@"<yt:videoId>([A-Za-z0-9_-]{11})</yt:videoId>");
     const int MaxBody = 4 * 1024 * 1024;
 
     static void Main()
@@ -65,6 +68,17 @@ static class Helper
                 if (first[0] == "OPTIONS") { Send(s, 204, ""); return; }
                 if (first[0] != "GET") { Send(s, 405, ""); return; }
                 if (first[1] == "/ping") { Send(s, 200, "{\"ok\":true}"); return; }
+                var f = FeedRe.Match(first[1]);
+                if (f.Success)
+                {
+                    int fs; string fb;
+                    Fetch("https://www.youtube.com/feeds/videos.xml?channel_id=" + f.Groups[1].Value, out fs, out fb);
+                    // Only the newest video IDs go back to the dock.
+                    var ids = new StringBuilder();
+                    if (fs == 200) foreach (Match v in VideoRe.Matches(fb)) { if (ids.Length > 0) ids.Append(','); ids.Append('"').Append(v.Groups[1].Value).Append('"'); if (ids.Length > 160) break; }
+                    Send(s, fs == 200 ? 200 : 502, "{\"ids\":[" + ids + "]}");
+                    return;
+                }
                 var m = KeyRe.Match(first[1]);
                 if (!m.Success) { Send(s, 404, "{\"error\":\"not found\"}"); return; }
                 int status; string body;
@@ -96,7 +110,7 @@ static class Helper
         {
             var q = (HttpWebRequest)WebRequest.Create(url);
             q.UserAgent = "MultiChatHubHelper/1";
-            q.Accept = "application/json";
+            q.Accept = url.Contains("/feeds/") ? "application/atom+xml" : "application/json";
             q.Timeout = 10000; q.ReadWriteTimeout = 10000;
             q.AllowAutoRedirect = false;
             using (var r = (HttpWebResponse)q.GetResponse()) { status = (int)r.StatusCode; body = Read(r); }

@@ -7,6 +7,12 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.19.4:
+
+- **YouTube in Following:** everyone you subscribe to on YouTube who is live now shows in Live now and the watch list, with viewer counts. It needs your subscriptions to be public (YouTube > Settings > Privacy). It checks for free through the dock's helper on your PC and uses only a few units of your YouTube key's daily limit, at most every 5 minutes.
+- **TikTok fixed:** people on My list now show when they are live. It uses Euler Stream's free profile check, so TikTok shows LIVE without a viewer count. TikTok does not let apps see who you follow, so add TikTok people with Choose who.
+- Live now only shows platforms you added (or picked someone on), so no Kick if you do not use Kick.
+
 New in 0.19.3:
 
 - **Updating does it all for you:** if OBS is open, Update closes it (OBS asks first if you are live or recording), takes out the old version's files, clears OBS's saved copy of the old dock, puts in the new one and opens OBS again, ready to go. Your accounts and settings are kept.

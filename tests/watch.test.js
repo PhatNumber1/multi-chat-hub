@@ -46,11 +46,13 @@ test('YouTube and TikTok are live only while they really are', () => {
   assert.equal(y.video, 'abc');
   assert.equal(W.fromYouTube({ ...v, liveStreamingDetails: { ...v.liveStreamingDetails, actualEndTime: 'x' } }, 'a'), null);
   assert.equal(W.fromYouTube({ ...v, liveStreamingDetails: { scheduledStartTime: 'x' } }, 'a'), null);
-  const t = plain(W.fromTikTok({ data: { status: 2, title: 'q&a', user_count: 2200, create_time: 1797760000, owner: { nickname: 'Kayla' } } }, 'kayla.live'));
+  const t = plain(W.fromTikTok({ code: 200, user: { unique_id: 'kayla.live', nickname: 'Kayla', room_id: '7450123456789', avatar: { medium: 'https://p16-sign.tiktokcdn-us.com/a.jpg' } } }, 'kayla.live'));
   assert.equal(t.key, 'tiktok:kayla.live');
-  assert.equal(t.viewers, 2200);
+  assert.equal(t.viewers, null);
   assert.equal(t.name, 'Kayla');
-  assert.equal(W.fromTikTok({ data: { status: 4 } }, 'x'), null);
+  assert.equal(t.pic, 'https://p16-sign.tiktokcdn-us.com/a.jpg');
+  assert.equal(W.fromTikTok({ user: { room_id: '' } }, 'x'), null);
+  assert.equal(W.fromTikTok({ user: { room_id: '0' } }, 'x'), null);
   assert.equal(W.fromTikTok(null, 'x'), null);
 });
 

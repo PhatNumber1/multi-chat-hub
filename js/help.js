@@ -128,7 +128,7 @@
       s('The tabs',
         keyed('chat', 'Chat', 'is the chat.'), keyed('bell', 'Activity', 'lists follows, subs, gifts and raids from every platform.'), keyed('pencil', 'Stream', 'changes your title, category, tags and more.'), keyed('bang', 'Commands', 'lists and changes your chat commands.'), keyed('shield', 'Mod', 'opens every Twitch action.')),
       s('Live now and the watch list',
-        p('The Live now tab shows who is live right now, with their viewer count, title and game. Everyone you follow on Twitch shows up by itself; for Kick, YouTube and TikTok, press Choose who and add the people you want. Tabs pick a platform; Everyone, Following and My list pick who.'),
+        p('The Live now tab shows who is live right now, with their viewer count, title and game. Everyone you follow on Twitch and everyone you subscribe to on YouTube (if your subscriptions are public) shows up by itself. TikTok does not let apps see who you follow, so press Choose who and add TikTok (or Kick) people; TikTok shows LIVE without a viewer count. Tabs pick a platform; Everyone, Following and My list pick who.'),
         p('Click a stream for Watch (its own small window, never on your stream), Open page, Raid, Shoutout, Pin to the top or Hide. The watch list on the main screen shows the same people as pictures with viewer counts. Hold ⠿ and drag it right, left, above or below chat and it snaps there; ⇔ shows names, ✕ hides it. Settings > Layout and tabs > Live now has the rest.'),
         p('Seeing who you follow on Twitch needs one new Twitch sign-in after updating to 0.19.2. YouTube and TikTok names use your own YouTube and Euler Stream keys.')),
       s('Profile pictures',

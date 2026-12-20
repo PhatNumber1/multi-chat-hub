@@ -232,6 +232,7 @@
             if (this.stopped) return;
             if (!c) { this.setStatus('error', 'YouTube has no channel with this name'); return; }
             this.uploads = c.contentDetails.relatedPlaylists.uploads;
+            this.channelId = c.id;
             if (c.statistics && !c.statistics.hiddenSubscriberCount && c.statistics.subscriberCount != null) this.subscribers = Number(c.statistics.subscriberCount);
             this.name = c.snippet.title;
           }

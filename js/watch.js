@@ -43,17 +43,14 @@
     return { key: 'youtube:' + String(handle).toLowerCase(), p: 'youtube', login: handle, video: v.id, name: s.channelTitle || handle, title: String(s.title || ''), game: '',
       viewers: num(d.concurrentViewers), started: d.actualStartTime, thumb: pic((th.medium || th.default || {}).url), pic: '', mature: false };
   }
-  // Euler Stream's room info for a TikTok name. Live when the room's status is 2.
+  // Euler Stream's free profile: a room_id while they are live. It has no viewer count or title.
   function fromTikTok(j, name) {
-    const r = j && (j.data || j.room || j.roomInfo || j);
-    const st = r && (r.status != null ? r.status : r.liveRoom && r.liveRoom.status);
-    if (!r || Number(st) !== 2) return null;
-    const owner = r.owner || r.user || {};
-    const cover = r.cover && (r.cover.url_list || [])[0];
-    const start = num(r.create_time || r.startTime);
-    return { key: 'tiktok:' + name.toLowerCase(), p: 'tiktok', login: name, name: owner.nickname || name, title: String(r.title || ''), game: 'TikTok LIVE',
-      viewers: num(r.user_count != null ? r.user_count : r.stats && r.stats.user_count), started: start ? new Date(start * 1000).toISOString() : '',
-      thumb: pic(cover), pic: pic(owner.avatar_thumb && (owner.avatar_thumb.url_list || [])[0]), mature: false };
+    const u = j && j.user;
+    const room = u && u.room_id != null ? String(u.room_id) : '';
+    if (!u || !room || room === '0') return null;
+    const av = u.avatar || {};
+    return { key: 'tiktok:' + name.toLowerCase(), p: 'tiktok', login: name, name: u.nickname || name, title: '', game: 'TikTok LIVE',
+      viewers: null, started: '', thumb: '', pic: pic(av.medium || av.thumb || ''), mature: false };
   }
   // Pinned first, then the most viewers.
   function order(list, pins) {
@@ -93,6 +90,7 @@
   const streams = new Map(); // key -> stream, with .follow and .mine
   const pics = new Map();
   const ytCache = new Map(); // handle -> { uploads }
+  const ttSeen = new Map(); // TikTok name -> { at, s }
   let plat = 'all', find = '', open = null, flyKey = null, picking = false, checking = false, lastCheck = 0, note = '', timer = null, tabOpen = false, seenLive = new Set(), firstDone = false;
 
   const keyOf = (w) => w.p + ':' + w.name.toLowerCase();
@@ -103,6 +101,11 @@
   const go = (url) => window.open(url, '_blank', 'noopener');
   const watch = (s) => window.open(watchUrl(s), 'mchWatch' + s.key.replace(/\W/g, ''), 'popup,width=640,height=380');
 
+  // Only platforms you added an account for, or picked someone on.
+  function used() {
+    const l = Object.keys(P).filter((p) => accounts.some((a) => a.platform === p && !a.link) || settings.watchList.some((w) => w.p === p) || [...streams.values()].some((s) => s.p === p));
+    return l.length ? l : Object.keys(P);
+  }
   function shown() {
     const show = settings.watchShow, hide = new Set(settings.watchHide), q = find.trim().toLowerCase();
     return order([...streams.values()].filter((s) => (show === 'all' || (show === 'following' ? s.follow : s.mine))
@@ -166,25 +169,38 @@
         if (r.ok) { const s = fromKick(await r.json(), w.name); if (s) { s.mine = true; got.set(s.key, s); } }
       } catch { /* checked next time */ }
     }
-    // YouTube: needs your key; about 2 units a check.
+    // YouTube: the people you subscribe to (free, through the helper), and the ones you picked.
     const ytList = settings.watchList.filter((x) => x.p === 'youtube');
-    if (ytList.length) {
+    const yt = accounts.find((a) => a.platform === 'youtube' && a.channelId && !a.demo);
+    if (ytList.length || yt) {
       const key = await keyFor('youtube');
       if (!key) notes.push('youtubeKey');
-      else for (const w of ytList) {
-        try { const s = await youtubeLive(key, w.name); if (s) { s.mine = true; got.set(s.key, s); } } catch { /* checked next time */ }
+      else {
+        if (yt) { try { for (const s of await youtubeFollowing(key, yt.channelId, notes)) got.set(s.key, Object.assign(got.get(s.key) || s, { follow: true })); } catch { /* checked next time */ } }
+        for (const w of ytList) {
+          try { const s = await youtubeLive(key, w.name); if (s) { s.mine = true; got.set(s.key, s); } } catch { /* checked next time */ }
+        }
       }
     }
-    // TikTok: needs your Euler Stream key.
+    // TikTok: TikTok does not let apps see who you follow, so it is the names you pick, checked with your
+    // Euler Stream key. The free plan has a daily limit, so each name is checked at most every 10 minutes.
     const ttList = settings.watchList.filter((x) => x.p === 'tiktok');
     if (ttList.length) {
       const key = await keyFor('tiktok');
       if (!key) notes.push('tiktokKey');
       else for (const w of ttList) {
+        const k = 'tiktok:' + w.name.toLowerCase(), last = ttSeen.get(k);
+        if (last && Date.now() - last.at < 600000) { if (last.s) got.set(k, Object.assign({}, last.s)); continue; }
         try {
-          const r = await fetch('https://tiktok.eulerstream.com/webcast/room_info?' + new URLSearchParams({ uniqueId: w.name }), { headers: { 'x-api-key': key }, credentials: 'omit' });
+          const r = await fetch('https://tiktok.eulerstream.com/tiktok/users/' + encodeURIComponent(w.name) + '/profile', { headers: { 'x-api-key': key }, credentials: 'omit' });
           if (r.status === 429) { notes.push('tiktokLimit'); break; }
-          if (r.ok) { const s = fromTikTok(await r.json(), w.name); if (s) { s.mine = true; got.set(s.key, s); } }
+          if (r.status === 401 || r.status === 403) { notes.push('tiktokKeyBad'); break; }
+          if (r.ok) {
+            const s = fromTikTok(await r.json(), w.name);
+            const before = last && last.s;
+            if (s) { s.mine = true; s.started = before && before.started ? before.started : new Date().toISOString(); got.set(k, s); }
+            ttSeen.set(k, { at: Date.now(), s });
+          }
         } catch { /* checked next time */ }
       }
     }
@@ -203,6 +219,52 @@
     checking = false;
     await twitchPics(tw);
     draw();
+  }
+  // Everyone you subscribe to on YouTube (if your subscriptions are public). Their newest videos come from
+  // YouTube's free feed through the dock's helper on this PC, then one YouTube call per 50 videos says who is live.
+  // That keeps it to a few units of your daily YouTube limit, checked at most every 5 minutes.
+  const ytSubs = { at: 0, list: [] }, ytFollow = { at: 0, list: [] };
+  async function youtubeFollowing(key, me, notes) {
+    if (Date.now() - ytFollow.at < 300000) return ytFollow.list.map((s) => Object.assign({}, s));
+    const api = async (path, q) => { const r = await fetch('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams(q), { headers: { 'X-Goog-Api-Key': key }, credentials: 'omit' }); const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(); e.reason = ((j.error || {}).errors || [{}])[0].reason || ''; throw e; } return j; };
+    if (Date.now() - ytSubs.at > 6 * 3600000) {
+      const list = [];
+      try {
+        let page = '';
+        for (let i = 0; i < 10; i++) {
+          const j = await api('subscriptions', Object.assign({ part: 'snippet', channelId: me, maxResults: 50 }, page ? { pageToken: page } : {}));
+          for (const x of j.items || []) { const sn = x.snippet || {}, id = sn.resourceId && sn.resourceId.channelId; if (/^UC[\w-]{22}$/.test(id || '')) list.push({ id, name: sn.title || id, pic: pic(((sn.thumbnails || {}).default || {}).url) }); }
+          page = j.nextPageToken; if (!page) break;
+        }
+      } catch (e) { notes.push(/subscriptionForbidden/.test(e.reason || '') ? 'youtubeSubsPrivate' : 'youtubeErr'); return []; }
+      ytSubs.at = Date.now(); ytSubs.list = list;
+    }
+    const ids = [], chanOf = new Map();
+    let helperOk = true;
+    const queue = ytSubs.list.slice();
+    const one = async () => {
+      while (queue.length && helperOk) {
+        const c = queue.shift();
+        try {
+          const r = await fetch('http://127.0.0.1:47823/ytfeed?channel=' + c.id, { credentials: 'omit' });
+          if (!r.ok) continue;
+          for (const v of ((await r.json()).ids || []).slice(0, 4)) { ids.push(v); chanOf.set(v, c); }
+        } catch { helperOk = false; }
+      }
+    };
+    await Promise.all([one(), one(), one(), one(), one(), one()]);
+    if (!helperOk) { notes.push('helper'); return []; }
+    const out = [];
+    for (let i = 0; i < ids.length; i += 50) {
+      const j = await api('videos', { part: 'snippet,liveStreamingDetails', id: ids.slice(i, i + 50).join(',') });
+      for (const v of j.items || []) {
+        const c = chanOf.get(v.id);
+        const s = c && fromYouTube(v, c.id);
+        if (s && !out.some((x) => x.key === s.key)) { s.pic = c.pic; s.name = c.name; s.follow = true; out.push(s); }
+      }
+    }
+    ytFollow.at = Date.now(); ytFollow.list = out;
+    return out.map((s) => Object.assign({}, s));
   }
   async function youtubeLive(key, handle) {
     const api = async (path, q) => { const r = await fetch('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams(q), { headers: { 'X-Goog-Api-Key': key }, credentials: 'omit' }); if (!r.ok) throw new Error(); return r.json(); };
@@ -284,13 +346,13 @@
   }
   function noteText() {
     return { follows: 'Sign out of Twitch and in again (Settings > Accounts) so Twitch shows who you follow.', twitch: 'Add your Twitch account to see who you follow.', twitchErr: 'Twitch did not answer. Trying again soon.',
-      youtubeKey: 'YouTube names need your YouTube key. Add it with your YouTube account.', tiktokKey: 'TikTok names need your Euler Stream key. Add it with your TikTok account.', tiktokLimit: 'Euler Stream’s free plan limit is used up for now, so some TikTok names were not checked.' }[note] || '';
+      youtubeKey: 'YouTube needs your YouTube key. Add it with your YouTube account.', tiktokKey: 'TikTok names need your Euler Stream key. Add it with your TikTok account.', tiktokKeyBad: 'Euler Stream did not accept your TikTok key, so TikTok names were not checked.', youtubeSubsPrivate: 'Your YouTube subscriptions are private, so YouTube cannot say who you follow. Make them public in YouTube > Settings > Privacy, or add people with Choose who.', youtubeErr: 'YouTube did not answer about your subscriptions. Trying again soon.', helper: 'The Multi Chat Hub helper is not running, so YouTube subscriptions were not checked. Run setup again and pick Update.', tiktokLimit: 'Euler Stream’s free plan limit is used up for now, so some TikTok names were not checked.' }[note] || '';
   }
 
   /* ---------- the Live now tab ---------- */
   function page(body) {
     const list = shown(), base = [...streams.values()].filter((s) => settings.watchShow === 'all' || (settings.watchShow === 'following' ? s.follow : s.mine));
-    const chips = el('div', { class: 'wChips' }, ...['all', 'twitch', 'kick', 'youtube', 'tiktok'].map((p) => {
+    const chips = el('div', { class: 'wChips' }, ...['all', ...used()].map((p) => {
       const n = base.filter((s) => p === 'all' || s.p === p).length;
       const c = el('button', { type: 'button', class: 'wChip' + (plat === p ? ' on' : ''), on: { click: () => { plat = p; open = null; draw(); } } }, p === 'all' ? '' : mark(p), p === 'all' ? 'All' : P[p], el('span', { class: 'n' }, String(n)));
       c.setAttribute('aria-pressed', String(plat === p));
@@ -331,14 +393,14 @@
     return c;
   }
   function picker() {
-    const sel = el('select', { 'aria-label': 'Platform' }, ...Object.entries(P).map(([v, t]) => el('option', { value: v }, t)));
+    const sel = el('select', { 'aria-label': 'Platform' }, ...used().map((v) => el('option', { value: v }, P[v])));
     const name = el('input', { type: 'text', placeholder: '@name or link', 'aria-label': 'Name or link', spellcheck: 'false' });
     const add = () => { if (addMine(sel.value, name.value)) name.value = ''; };
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
     const hidden = settings.watchHide.map((k) => el('div', { class: 'wRow' }, el('span', {}, k.split(':').slice(1).join(':')), el('small', {}, P[k.split(':')[0]] || ''), el('button', { type: 'button', on: { click: () => { settings.watchHide = settings.watchHide.filter((x) => x !== k); MCH.saveSettings(); draw(); } } }, 'Show again')));
     return el('div', { class: 'wPick' },
       el('div', { class: 'row head' }, el('h3', {}, 'Choose who shows'), el('button', { type: 'button', class: 'primary', on: { click: () => { picking = false; draw(); } } }, 'Done')),
-      el('p', { class: 'dim' }, 'My list is the people you pick, on any platform. Following comes from Twitch by itself. Kick is free to check; YouTube and TikTok names use your own key.'),
+      el('p', { class: 'dim' }, 'My list is the people you pick. Following comes by itself from Twitch and from your YouTube subscriptions (if they are public). TikTok does not let apps see who you follow, so add TikTok people here; they are checked with your Euler Stream key and show as LIVE without a viewer count.'),
       el('div', { class: 'wAdd' }, sel, name, el('button', { type: 'button', on: { click: add } }, 'Add')),
       ...settings.watchList.map((w) => {
         const c = el('input', { type: 'checkbox', checked: w.pin, 'aria-label': 'Pin ' + w.name });
@@ -441,7 +503,7 @@
       check('Show viewer counts', 'watchCounts'),
       check('Keep it showing when nobody is live', 'watchEmpty'),
       el('h4', {}, 'Who shows'),
-      choose('Start on', 'watchShow', [['all', 'Everyone'], ['following', 'Following on Twitch'], ['mine', 'My list']]),
+      choose('Start on', 'watchShow', [['all', 'Everyone'], ['following', 'Following'], ['mine', 'My list']]),
       check('Show mature streams', 'watchMature'),
       check('A dot on the tab when someone on My list goes live', 'watchDot'),
       el('button', { type: 'button', on: { click: () => { picking = true; openTab(); } } }, 'Choose who…'),
