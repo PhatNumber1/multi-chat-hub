@@ -802,6 +802,8 @@
     if (MCH.activity) MCH.activity.seen();
     place();
   }
+  // Anything above the tabs that grows or shrinks moves where tab pages start.
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => place()); for (const id of ['top', 'alert', 'tabs']) if ($(id)) ro.observe($(id)); }
   // Chat and Activity together: side by side in a wide dock, one above the other in a tall one.
   const splitOn = () => settings.split && !document.body.classList.contains('no-activity');
   function layout() {
@@ -881,7 +883,8 @@
   }
   // Tab pages start under the tabs when there is room, so the tabs stay in reach.
   function place() {
-    const b = $('tabs').getBoundingClientRect().bottom, room = innerHeight - b > 280 && !settings.clean ? b : 0;
+    // In the dock's own units: with a size picked in Settings the whole dock is zoomed, and a screen position would be zoomed twice.
+    const t = $('tabs'), zoom = parseFloat(document.body.style.zoom) || 1, b = t.offsetTop + t.offsetHeight, room = innerHeight / zoom - b > 280 && !settings.clean ? b : 0;
     panel.style.top = ['stream', 'commands', 'live'].includes(tab) ? room + 'px' : '';
     $('modPage').style.top = room + 'px';
   }

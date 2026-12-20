@@ -7,6 +7,16 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.19.3:
+
+- **Updating does it all for you:** if OBS is open, Update closes it (OBS asks first if you are live or recording), takes out the old version's files, clears OBS's saved copy of the old dock, puts in the new one and opens OBS again, ready to go. Your accounts and settings are kept.
+- **Drag the watch list where you want it:** hold ⠿ at its top and drop it right, left, above or below chat. It snaps there. Also in Live now and Settings > Layout and tabs > Live now, with picture size, names, viewer counts and keep it showing when nobody is live.
+- Fixed: made-up demo streams could show in Live now after your real accounts loaded.
+- Fixed: with your own dock size set, the Live now, Stream and Commands pages opened too far down.
+- Fixed: the Activity Sounds box was see-through with some themes. Pop-ups are always solid now.
+- Activity Sounds and the Activity table only list the platforms you added.
+- Bigger, easier to read buttons on the watch list and in Live now.
+
 New in 0.19.2:
 
 - **Live now tab:** who is live right now, with their viewer count, how long they have been live, title and game. Everyone you follow on Twitch shows up by itself; add anyone on Twitch, Kick, YouTube or TikTok with **Choose who**. Tabs for each platform, and Everyone, Following or My list. Click a stream to **Watch** it in its own small window (never on your stream), open their page, raid, shout out, pin them to the top or hide them.

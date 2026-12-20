@@ -1350,35 +1350,63 @@ input.sw[type=checkbox]:checked::after { left: 12px; background: #fff; }
 .wRow > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wRow small { color: var(--dim); }
 .wRow label.check { margin: 0; font-size: 12.5px; }
-/* the watch list beside chat */
+/* the watch list on the main screen: right, left, above or below chat */
 #watch { display: none; }
 body.watching #chatBox { display: flex; }
-body.watching #chat { flex: 1; min-width: 0; }
-body.watching #watch { display: flex; flex-direction: column; flex: none; width: 62px; border-left: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 82%, #000); position: relative; }
-body.watching #watch.wide { width: 168px; }
-body.watching #watch.left { order: -1; border-left: 0; border-right: 1px solid var(--line); }
-.wsHead { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 4px; padding: 4px 2px; border-bottom: 1px solid var(--line); }
-.wsHead button { border: 0; background: none; padding: 1px 4px; color: var(--dim); font-size: 13px; min-height: 0; }
-.wsHead .wsTitle { width: 100%; color: #ff6b7a; font: 700 11px/1.6 "Segoe UI", sans-serif; letter-spacing: .04em; }
-#watch.wide .wsHead .wsTitle { width: auto; }
+body.watchFlat #chatBox { flex-direction: column; }
+body.watching #chat { flex: 1; min-width: 0; min-height: 0; height: auto; }
+body.watching #watch { --ws: 36px; display: flex; flex-direction: column; flex: none; width: calc(var(--ws) + 34px); background: var(--box); border-left: 1px solid var(--line2); position: relative; }
+body.watching #watch.wide { width: calc(var(--ws) + 140px); }
+body.watching #watch.at-left { order: -1; border-left: 0; border-right: 1px solid var(--line2); }
+body.watching #watch.at-top, body.watching #watch.at-bottom { flex-direction: row; width: auto; border-left: 0; border-bottom: 1px solid var(--line2); }
+body.watching #watch.at-top { order: -1; }
+body.watching #watch.at-bottom { border-bottom: 0; border-top: 1px solid var(--line2); }
+.wsHead { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 5px 3px; border-bottom: 1px solid var(--line2); }
+#watch.wide .wsHead { flex-direction: row; align-items: center; justify-content: space-between; }
+#watch.at-top .wsHead, #watch.at-bottom .wsHead { border-bottom: 0; border-right: 1px solid var(--line2); justify-content: center; }
+.wsBtns { display: flex; justify-content: center; gap: 2px; }
+.wsHead button { border: 0; background: none; padding: 2px 5px; color: var(--text); font-size: 15px; line-height: 1.2; min-height: 0; border-radius: 6px; }
+.wsHead button:hover { background: var(--plain); }
+.wsHead .wsTitle { display: flex; align-items: center; justify-content: center; gap: 4px; color: var(--hi); font: 700 12.5px/1.6 "Segoe UI", sans-serif; letter-spacing: .03em; }
+.wsTitle b { background: #e5243b; color: #fff; border-radius: 8px; padding: 0 6px; font-size: 12px; }
+.wsDot { width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 6px #ff4d5e; }
+.wsGrip { cursor: grab; touch-action: none; }
+.wsDragging, .wsDragging * { cursor: grabbing !important; user-select: none; }
 .wsList { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 0; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
-.wsItem { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; border: 0; background: none; padding: 4px 0; margin: 0 3px; border-radius: 8px; color: inherit; min-height: 0; }
+#watch.at-top .wsList, #watch.at-bottom .wsList { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 3px 4px; align-items: center; }
+.wsItem { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; padding: 4px 2px; margin: 0 3px; border-radius: 8px; color: inherit; min-height: 0; }
 #watch.wide .wsItem { flex-direction: row; gap: 8px; padding: 4px 6px; text-align: left; }
-.wsItem:hover, .wsItem.on { background: var(--box); }
+.wsItem:hover, .wsItem.on { background: var(--plain); }
 .wsItem.fresh .wsRing { animation: wGlow 2.4s ease-out 2; }
-.wsRing { position: relative; width: 36px; height: 36px; border-radius: 50%; padding: 2px; background: #ff4d5e; flex: none; }
-.wsRing .wAv { width: 32px; height: 32px; border: 2px solid var(--bg); }
-.wsRing .wMk { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border: 2px solid var(--bg); border-radius: 4px; }
-.wsVc { font: 700 11px/1.3 "Segoe UI", sans-serif; color: #ff8f9b; }
-#watch.wide .wsVc { display: none; }
+.wsRing { position: relative; width: var(--ws); height: var(--ws); border-radius: 50%; padding: 2px; background: #ff4d5e; flex: none; }
+.wsRing .wAv { width: 100%; height: 100%; border: 2px solid var(--box); font-size: calc(var(--ws) * .3); }
+.wsRing .wMk { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border: 2px solid var(--box); border-radius: 4px; }
+.wsVc { font: 700 12px/1.3 "Segoe UI", sans-serif; color: #ff8f9b; }
+#watch.wide .wsVc, #watch.noCounts .wsVc, #watch.noCounts .wsName .wVc { display: none; }
 .wsName { display: none; min-width: 0; }
 #watch.wide .wsName { display: flex; flex-direction: column; }
-.wsName b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--hi); }
-.wsName .wVc { font-size: 11px; }
-.wsFly { position: absolute; top: 34px; right: calc(100% + 6px); width: 232px; background: var(--box); border: 1px solid var(--line); border-radius: 11px; padding: 10px; z-index: 6; box-shadow: 0 10px 24px #0008; display: flex; flex-direction: column; gap: 3px; }
-#watch.left .wsFly { right: auto; left: calc(100% + 6px); }
+.wsName b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--hi); }
+.wsName .wVc { font-size: 12px; }
+.wsNone { margin: 8px 4px; color: var(--dim); font-size: 12px; text-align: center; }
+.wsFly { position: absolute; top: 34px; right: calc(100% + 6px); width: 240px; background: var(--box); border: 1px solid var(--line2); border-radius: 11px; padding: 10px; z-index: 6; box-shadow: 0 10px 24px #0009; display: flex; flex-direction: column; gap: 3px; }
+#watch.at-left .wsFly { right: auto; left: calc(100% + 6px); }
+#watch.at-top .wsFly { top: calc(100% + 6px); left: 60px; right: auto; }
+#watch.at-bottom .wsFly { top: auto; bottom: calc(100% + 6px); left: 60px; right: auto; }
 .wsFly .wTi { white-space: normal; }
 .wsFly .wActs { padding: 6px 0 0; grid-template-columns: 1fr 1fr; }
+.wsZones { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.wsZone { position: absolute; display: grid; place-items: center; border: 2px dashed var(--line2); border-radius: 10px; background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--dim); font-weight: 600; font-size: 13px; transition: background .12s, border-color .12s; }
+.wsZone.on { border-color: var(--purple); background: color-mix(in srgb, var(--purple) 30%, var(--bg)); color: var(--hi); }
+.wsZone.z-left { left: 4px; top: 64px; bottom: 64px; width: 30%; }
+.wsZone.z-right { right: 4px; top: 64px; bottom: 64px; width: 30%; }
+.wsZone.z-top { left: 4px; right: 4px; top: 4px; height: 54px; }
+.wsZone.z-bottom { left: 4px; right: 4px; bottom: 4px; height: 54px; }
+.wWhere { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13.5px; }
+.wWhere span { flex: none; color: var(--text); }
+.wWhere select { flex: 1; min-width: 0; }
+.wChip { font-size: 14px; padding: 4px 12px; color: var(--hi); }
+.wChip .n { color: var(--text2); }
+.wSeg button { font-size: 13.5px; color: var(--text2); }
 /* a profile picture, big */
 .line .avBtn { border: 0; background: none; padding: 0; margin: 0; min-height: 0; display: inline; cursor: zoom-in; border-radius: 50%; }
 .line .avBtn:hover .av, .line .avBtn:focus-visible .av { box-shadow: 0 0 0 2px var(--purple); }
@@ -1401,3 +1429,7 @@ body.watching #watch.left { order: -1; border-left: 0; border-right: 1px solid v
 .ppActs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .ppClose { position: absolute; right: 8px; top: 6px; border: 0; background: none; color: var(--dim); font-size: 16px; min-height: 0; }
 @media (prefers-reduced-motion: reduce) { #picPop, .wCard.fresh, .wsItem.fresh .wsRing { animation: none; } }
+
+/* Pop-ups are always solid, even when a theme's boxes are see-through */
+.actPop, .actMenu, #menu, .wsFly, .ppCard, #card { background: linear-gradient(var(--box), var(--box)), linear-gradient(var(--bg), var(--bg)), #16141b; }
+.actSRow select { min-width: 84px; }

@@ -117,14 +117,23 @@
   const DEMO = [['NovaPlays', 'twitch', 1840, 'ranked grind until diamond', 'VALORANT', 134, 1], ['kayla.live', 'tiktok', 2200, 'q&a + gifts goal', 'TikTok LIVE', 35, 0], ['GrimmTV', 'kick', 640, 'no sleep stream day 3', 'Just Chatting', 1620, 0],
     ['Studio Mia', 'youtube', 410, 'painting live, ask me anything', 'Art', 65, 0], ['chef_rory', 'twitch', 312, 'making ramen from scratch', 'Food & Drink', 48, 1], ['pixelpaws', 'twitch', 96, 'cozy farming sunday', 'Stardew Valley', 182, 1]];
   function demo() {
+    dataDemo = true;
     streams.clear();
     for (const [n, p, v, t, g, mins, follow] of DEMO) streams.set(p + ':' + n.toLowerCase(), { key: p + ':' + n.toLowerCase(), p, login: n, name: n, title: t, game: g, viewers: v, started: new Date(Date.now() - mins * 60000).toISOString(), thumb: '', pic: '', mature: false, follow: !!follow, mine: !follow || n === 'NovaPlays' });
     lastCheck = Date.now();
     note = '';
     draw();
   }
+  // Made-up streams only while the demo chat is really running, never once your accounts are in.
+  const isDemo = () => !!settings.demo && accounts.some((a) => a.demo);
+  let dataDemo = false;
+  function sameMode() {
+    if (dataDemo === isDemo()) return;
+    streams.clear(); seenLive = new Set(); firstDone = false; lastCheck = 0; dataDemo = isDemo(); draw();
+  }
   async function check() {
-    if (settings.demo) { demo(); return; }
+    sameMode();
+    if (isDemo()) { demo(); return; }
     if (checking) return;
     checking = true;
     const got = new Map(), notes = [];
@@ -185,6 +194,8 @@
     for (const s of got.values()) s.fresh = firstDone && s.mine && !seenLive.has(s.key);
     seenLive = new Set(got.keys());
     firstDone = true;
+    if (isDemo()) { checking = false; return; }
+    dataDemo = false;
     streams.clear();
     for (const [k, v] of got) streams.set(k, v);
     note = notes[0] || '';
@@ -299,6 +310,9 @@
     };
     drawList();
     const n = noteText();
+    const where = el('select', { 'aria-label': 'Watch list on the main screen' }, ...[['right', 'Right of chat'], ['left', 'Left of chat'], ['top', 'Above chat'], ['bottom', 'Below chat'], ['off', 'Off']].map(([v, t]) => el('option', { value: v, selected: settings.watchStrip === v }, t)));
+    where.addEventListener('change', () => { settings.watchStrip = where.value; MCH.saveSettings(); drawStrip(); });
+    body.append(el('label', { class: 'wWhere' }, el('span', {}, 'Watch list on the main screen'), where));
     body.append(chips, el('div', { class: 'wTools' }, seg, el('button', { type: 'button', class: 'wPickBtn', on: { click: () => { picking = true; draw(); } } }, 'Choose who')),
       el('div', { class: 'wTools' }, f, el('button', { type: 'button', title: 'Check now', 'aria-label': 'Check now', on: { click: () => check() } }, '↻')),
       n ? el('p', { class: 'warn wNote' }, n) : '', items,
@@ -335,34 +349,68 @@
       hidden.length ? el('h4', {}, 'Hidden') : '', ...hidden);
   }
   function openTab() {
+    sameMode();
     tabOpen = true;
     openPage(() => { const body = el('div', { class: 'wPage' }); page(body); return [head('Live now'), body]; }, 'live');
     if (!lastCheck || Date.now() - lastCheck > 60000) check();
   }
 
   /* ---------- the watch list beside chat ---------- */
+  const SPOTS = { right: 'Right of chat', left: 'Left of chat', top: 'Above chat', bottom: 'Below chat' };
+  const AV = { small: 28, medium: 36, large: 48 };
   function drawStrip() {
     const on = settings.watchOn && settings.watchStrip !== 'off' && !document.body.classList.contains('activityOnly');
     const l = on ? shown() : [];
-    document.body.classList.toggle('watching', on && l.length > 0);
-    strip.className = (settings.watchWide ? 'wide' : '') + (settings.watchStrip === 'left' ? ' left' : '');
-    if (!on || !l.length) { strip.replaceChildren(); flyKey = null; return; }
-    const wide = el('button', { type: 'button', title: settings.watchWide ? 'Slim' : 'Wide', 'aria-label': settings.watchWide ? 'Make it slim' : 'Make it wide', on: { click: () => { settings.watchWide = !settings.watchWide; MCH.saveSettings(); drawStrip(); } } }, '⇔');
-    const hide = el('button', { type: 'button', title: 'Hide the watch list', 'aria-label': 'Hide the watch list', on: { click: () => { settings.watchStrip = 'off'; MCH.saveSettings(); drawStrip(); toast('Watch list hidden. Turn it back on in Settings > Layout and tabs > Live now.'); } } }, '«');
+    const showIt = on && (l.length > 0 || settings.watchEmpty);
+    const spot = settings.watchStrip, flat = spot === 'top' || spot === 'bottom';
+    document.body.classList.toggle('watching', showIt);
+    document.body.classList.toggle('watchFlat', showIt && flat);
+    strip.className = 'at-' + spot + (settings.watchWide ? ' wide' : '') + (settings.watchCounts ? '' : ' noCounts');
+    strip.style.setProperty('--ws', AV[settings.watchSize] + 'px');
+    if (!showIt) { strip.replaceChildren(); flyKey = null; return; }
+    const btn = (icon, label, fn, extra) => el('button', Object.assign({ type: 'button', title: label, 'aria-label': label, on: { click: fn } }, extra || {}), icon);
+    const grip = btn('⠿', 'Drag to move the watch list', () => toast('Hold and drag ⠿ to a side of chat.'), { class: 'wsGrip' });
+    grip.addEventListener('pointerdown', dragStart);
+    const wide = btn(settings.watchWide ? '⇥' : '⇔', settings.watchWide ? 'Hide names' : 'Show names', () => { settings.watchWide = !settings.watchWide; MCH.saveSettings(); drawStrip(); });
+    const hide = btn('✕', 'Hide the watch list', () => { settings.watchStrip = 'off'; MCH.saveSettings(); drawStrip(); toast('Watch list hidden. Turn it back on in Live now or in Settings > Layout and tabs > Live now.'); });
     const fly = flyKey && l.find((s) => s.key === flyKey);
     strip.replaceChildren(
-      el('div', { class: 'wsHead' }, el('button', { type: 'button', class: 'wsTitle', title: 'Open Live now', on: { click: openTab } }, 'LIVE ' + l.length), wide, hide),
-      el('div', { class: 'wsList' }, ...l.map((s) => {
-        const b = el('button', { type: 'button', class: 'wsItem' + (s.key === flyKey ? ' on' : '') + (s.fresh ? ' fresh' : ''), title: s.name + ' · ' + (s.viewers == null ? 'live' : s.viewers.toLocaleString() + ' viewers'), on: { click: () => { flyKey = flyKey === s.key ? null : s.key; drawStrip(); } } },
-          el('span', { class: 'wsRing' }, face(s), mark(s.p)), el('span', { class: 'wsVc' }, short(s.viewers) || 'live'),
-          el('span', { class: 'wsName' }, el('b', {}, s.name), viewers(s, true)));
-        return b;
-      })),
+      el('div', { class: 'wsHead' }, el('button', { type: 'button', class: 'wsTitle', title: 'Open Live now', on: { click: openTab } }, el('i', { class: 'wsDot' }), 'LIVE ', el('b', {}, String(l.length))), el('span', { class: 'wsBtns' }, grip, wide, hide)),
+      el('div', { class: 'wsList' }, ...(l.length ? l.map((s) => el('button', { type: 'button', class: 'wsItem' + (s.key === flyKey ? ' on' : '') + (s.fresh ? ' fresh' : ''), title: s.name + ' · ' + (s.viewers == null ? 'live' : s.viewers.toLocaleString() + ' viewers'), on: { click: () => { flyKey = flyKey === s.key ? null : s.key; drawStrip(); } } },
+        el('span', { class: 'wsRing' }, face(s), mark(s.p)), el('span', { class: 'wsVc' }, short(s.viewers) || 'live'),
+        el('span', { class: 'wsName' }, el('b', {}, s.name), viewers(s, true)))) : [el('p', { class: 'wsNone' }, 'Nobody live')])),
       fly ? el('div', { class: 'wsFly', role: 'dialog', 'aria-label': fly.name },
         el('div', { class: 'wWho' }, face(fly), el('b', {}, fly.name), mark(fly.p)),
         el('div', { class: 'wVcLine' }, viewers(fly, true), fly.started ? ' · live ' + since(fly.started, Date.now()) : ''),
         el('div', { class: 'wTi' }, fly.title), el('div', { class: 'wGame' }, P[fly.p] + (fly.game ? ' · ' + fly.game : '')),
         el('div', { class: 'wActs' }, ...actions(fly, () => { flyKey = null; drawStrip(); }))) : '');
+  }
+  // Drag ⠿ and let go near a side of chat: it snaps there.
+  function dragStart(e) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const h = e.currentTarget;
+    h.setPointerCapture(e.pointerId);
+    flyKey = null;
+    const zones = el('div', { class: 'wsZones' }, ...Object.entries(SPOTS).map(([k, t]) => el('div', { class: 'wsZone z-' + k, 'data-spot': k }, el('span', {}, t))));
+    box.append(zones);
+    document.body.classList.add('wsDragging');
+    let pick = settings.watchStrip;
+    const near = (ev) => {
+      const r = box.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+      const d = { left: x, right: 1 - x, top: y * 1.6, bottom: (1 - y) * 1.6 };
+      return Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
+    };
+    const show = (k) => zones.querySelectorAll('.wsZone').forEach((z) => z.classList.toggle('on', z.dataset.spot === k));
+    show(pick);
+    const move = (ev) => { pick = near(ev); show(pick); };
+    const up = () => {
+      h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+      zones.remove(); document.body.classList.remove('wsDragging');
+      if (pick !== settings.watchStrip) { settings.watchStrip = pick; MCH.saveSettings(); toast('Watch list moved: ' + SPOTS[pick].toLowerCase() + '.'); }
+      drawStrip();
+    };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
   }
   document.addEventListener('click', (e) => { if (flyKey && e.target.isConnected && !strip.contains(e.target)) { flyKey = null; drawStrip(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && flyKey) { flyKey = null; drawStrip(); } });
@@ -385,18 +433,28 @@
     return section('Live now',
       el('p', { class: 'dim' }, 'Who is live right now: everyone you follow on Twitch, and the people you pick on Twitch, Kick, YouTube and TikTok. Watch opens their stream in its own window, so it never shows on your stream.'),
       check('Show the Live now tab', 'watchOn', () => MCH.app.arrangeTabs()),
-      choose('Watch list beside chat', 'watchStrip', [['right', 'On the right'], ['left', 'On the left'], ['off', 'Off']]),
-      check('Wide watch list (with names)', 'watchWide'),
+      el('h4', {}, 'Watch list on the main screen'),
+      choose('Where', 'watchStrip', [['right', 'Right of chat'], ['left', 'Left of chat'], ['top', 'Above chat'], ['bottom', 'Below chat'], ['off', 'Off']]),
+      el('p', { class: 'dim' }, 'Or hold ⠿ at the top of the watch list and drag it to a side of chat. It snaps there.'),
+      choose('Picture size', 'watchSize', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']]),
+      check('Show names next to the pictures', 'watchWide'),
+      check('Show viewer counts', 'watchCounts'),
+      check('Keep it showing when nobody is live', 'watchEmpty'),
+      el('h4', {}, 'Who shows'),
       choose('Start on', 'watchShow', [['all', 'Everyone'], ['following', 'Following on Twitch'], ['mine', 'My list']]),
-      choose('Check every', 'watchEvery', [[1, '1 minute'], [2, '2 minutes'], [5, '5 minutes']], () => schedule(1000)),
       check('Show mature streams', 'watchMature'),
       check('A dot on the tab when someone on My list goes live', 'watchDot'),
+      el('button', { type: 'button', on: { click: () => { picking = true; openTab(); } } }, 'Choose who…'),
+      el('h4', {}, 'Checking'),
+      choose('Check every', 'watchEvery', [[1, '1 minute'], [2, '2 minutes'], [5, '5 minutes']], () => schedule(1000)),
       el('p', { class: 'dim' }, 'It only checks while the tab or the watch list shows, and loads nothing until you press Watch. Seeing who you follow on Twitch needs one new Twitch sign-in from version 0.19.2.'));
   }
 
   tabBtn.addEventListener('click', openTab);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted() && Date.now() - lastCheck > settings.watchEvery * 60000) check(); });
   MCH.watch = { open: openTab, settingsSection, draw, close: () => { tabOpen = false; }, check };
-  schedule(settings.demo ? 1500 : 6000);
+  schedule(6000);
+  const was = MCH.onSettings;
+  MCH.onSettings = (...a) => { if (was) was(...a); if (dataDemo !== isDemo()) { sameMode(); schedule(500); } };
   draw();
 })();

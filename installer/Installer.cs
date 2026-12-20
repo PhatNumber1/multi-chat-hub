@@ -90,6 +90,80 @@ static class Core
         }
     }
 
+    // OBS itself: from where its installer says it is, else the usual place.
+    public static string ObsExe()
+    {
+        string dir = null;
+        try { using (var k = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64).OpenSubKey(@"SOFTWARE\OBS Studio")) if (k != null) dir = Convert.ToString(k.GetValue(null)); } catch (Exception) { }
+        if (string.IsNullOrEmpty(dir)) dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "obs-studio");
+        return Path.Combine(dir, @"bin\64bit\obs64.exe");
+    }
+    public static void OpenObs()
+    {
+        var exe = ObsExe();
+        if (SkipObsCheck || !File.Exists(exe)) return;
+        try { Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe), UseShellExecute = true }); } catch (Exception) { }
+    }
+    // Asks OBS to close the normal way, as if you pressed its X. If you are live or recording,
+    // OBS asks you first, so nothing ever stops without you saying so.
+    public static bool CloseObs(Action<string> say)
+    {
+        if (!ObsOpen) return true;
+        foreach (var p in Process.GetProcessesByName("obs64"))
+            try { if (p.MainWindowHandle == IntPtr.Zero) return false; p.CloseMainWindow(); } catch (Exception) { return false; }
+        for (int i = 0; i < 120 && ObsOpen; i++)
+        {
+            if (say != null && i % 4 == 0) say(i < 12 ? "Closing OBS" : "Waiting for OBS to close (answer OBS if it asks)");
+            Thread.Sleep(500);
+        }
+        return !ObsOpen;
+    }
+
+    // Files an older version had that this one does not: gone, so nothing old is left behind in OBS.
+    // Only the dock's own folders; files the dock writes itself (connect.js and the like) are kept.
+    const string ListFile = "files.txt";
+    static readonly string[] OwnDirs = { "js", "css", "docs", "img", "sounds" };
+    static void RemoveOld()
+    {
+        var now = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var n in Files()) now.Add(n.Substring(Prefix.Length).Replace('/', '\\'));
+        var old = new List<string>();
+        var list = Path.Combine(Target, ListFile);
+        if (File.Exists(list)) old.AddRange(File.ReadAllLines(list));
+        foreach (var d in OwnDirs)
+        {
+            var dir = Path.Combine(Target, d);
+            if (Directory.Exists(dir)) foreach (var f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) old.Add(f.Substring(Target.Length + 1));
+        }
+        foreach (var f in Directory.GetFiles(Target, "*.html")) old.Add(Path.GetFileName(f));
+        foreach (var rel in old)
+        {
+            if (rel.Length == 0 || rel.Contains("..") || Path.IsPathRooted(rel) || now.Contains(rel)) continue;
+            try { var f = Path.Combine(Target, rel); if (File.Exists(f)) File.Delete(f); } catch (Exception) { }
+        }
+        foreach (var d in OwnDirs)
+        {
+            var dir = Path.Combine(Target, d);
+            if (!Directory.Exists(dir)) continue;
+            var subs = new List<string>(Directory.GetDirectories(dir, "*", SearchOption.AllDirectories));
+            subs.Sort((a, b) => b.Length - a.Length); subs.Add(dir);
+            foreach (var x in subs) try { if (Directory.GetFileSystemEntries(x).Length == 0) Directory.Delete(x); } catch (Exception) { }
+        }
+    }
+    static void WriteList()
+    {
+        var l = new List<string>();
+        foreach (var n in Files()) l.Add(n.Substring(Prefix.Length).Replace('/', '\\'));
+        try { File.WriteAllLines(Path.Combine(Target, ListFile), l.ToArray()); } catch (Exception) { }
+    }
+    // OBS's browser keeps a copy of pages it loaded. Emptying it makes OBS load the new version.
+    // Only its cache: sign-ins, settings and saved data are not touched.
+    static void ClearCache()
+    {
+        foreach (var d in new[] { "Cache", "Code Cache", "GPUCache", @"Default\Cache", @"Default\Code Cache", @"Default\GPUCache" })
+            try { var p = Path.Combine(Browser, d); if (Directory.Exists(p)) Directory.Delete(p, true); } catch (Exception) { }
+    }
+
     // Removes only files this installer put there, then folders that are empty.
     public static void RemoveFiles()
     {
@@ -104,6 +178,8 @@ static class Core
         if (File.Exists(Accounts.File_)) File.Delete(Accounts.File_);
         var reset = Path.Combine(Target, "reset.js");
         if (File.Exists(reset)) File.Delete(reset);
+        var listF = Path.Combine(Target, ListFile);
+        if (File.Exists(listF)) File.Delete(listF);
         var ask = Path.Combine(Target, "golive.js");
         if (File.Exists(ask)) File.Delete(ask);
         if (!SkipObsCheck && File.Exists(Shortcut)) File.Delete(Shortcut);
@@ -247,7 +323,10 @@ static class Core
         var second = !File.Exists(Path.Combine(Target, "activity.html")); var was = Installed;
         say(0, "Copying the dock's files");
         RumbleHelper.Stop(); // an older helper would keep its file locked
-        CopyFiles(p => say(p * 70 / 100, "Copying the dock's files"));
+        if (was) { say(2, "Taking out the old version"); RemoveOld(); }
+        CopyFiles(p => say(5 + p * 65 / 100, was ? "Putting in the new version" : "Copying the dock's files"));
+        WriteList();
+        if (was && !SkipObsCheck) ClearCache();
         string note = "";
         DockKey = SavedKey() ?? AutoConnect.NewKey();
         if (AutoConnect.Wanted)
@@ -1376,7 +1455,7 @@ class Setup : Form
         order.Visible = step == 4;
         style.Visible = step == 5;
         count.Visible = step == 3;
-        openObs.Visible = step == 6 && done && !uninstall.Checked && File.Exists(ObsExe());
+        openObs.Visible = step == 6 && done && !uninstall.Checked && File.Exists(Core.ObsExe()) && !Core.ObsOpen;
         body.Visible = step == 1 || step == 2 || step == 6;
         back.Visible = step == 1 || step == 4 || step == 5 || (step == 6 && !done);
         next.Enabled = true;
@@ -1393,13 +1472,14 @@ class Setup : Form
         {
             bool open = Core.ObsOpen;
             body.Height = 200;
-            head.Text = open ? "Close OBS" : "Ready";
-            body.Text = open ? "OBS is open. Close it to continue. Check the system tray too.\n\nWaiting for OBS to close..."
+            head.Text = open && !Updating ? "Close OBS" : "Ready";
+            body.Text = open && Updating ? "OBS is open. Update closes OBS for you, takes out the old version, puts in " + Core.Version + " and opens OBS again, ready to go.\n\nIf you are live or recording, OBS asks you first. Your accounts and settings are kept."
+                : open ? "OBS is open. Close it to continue. Check the system tray too.\n\nWaiting for OBS to close..."
                 : Removing ? "This removes everything Multi Chat Hub put on this PC: the dock, both of its docks in OBS, its saved sign-ins, keys, TikTok Go Live's accounts and chat history.\n\nYour other docks and OBS's settings are not changed. It cannot be undone."
                 : Updating ? "OBS is closed. Your accounts and settings are kept."
                 : "OBS is closed. After it installs you add your accounts, put them in order and pick a style." + (auto.Checked ? "\n\nOBS's WebSocket server will be turned on if it is off. Its password stays on and is saved locked, on this PC only." : "");
-            next.Text = Removing ? "Uninstall" : Updating ? "Update" : "Install";
-            next.Enabled = !open;
+            next.Text = Removing ? "Uninstall" : Updating ? (open ? "Close OBS and update" : "Update") : "Install";
+            next.Enabled = !open || Updating;
         }
         else if (step == 2)
         {
@@ -1441,7 +1521,6 @@ class Setup : Form
         watch.Enabled = step == 1;
         rail.Invalidate();
     }
-    static string ObsExe() { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"obs-studio\bin\64bit\obs64.exe"); }
 
     void Next()
     {
@@ -1458,8 +1537,7 @@ class Setup : Form
         }
         else
         {
-            if (openObs.Visible && openObs.Checked)
-                try { Process.Start(new ProcessStartInfo(ObsExe()) { WorkingDirectory = Path.GetDirectoryName(ObsExe()), UseShellExecute = true }); } catch (Exception) { }
+            if (openObs.Visible && openObs.Checked && !Core.ObsOpen) Core.OpenObs();
             Close();
         }
     }
@@ -1473,9 +1551,16 @@ class Setup : Form
         fill.Width = 0;
         var th = new Thread(() =>
         {
-            string r; bool ok = false;
+            string r; bool ok = false, reopen = false;
             try
             {
+                if (updating && Core.ObsOpen)
+                {
+                    Say(1, "Closing OBS");
+                    if (!Core.CloseObs(what => Say(1, what))) throw new InvalidOperationException("OBS did not close. If it is in the system tray, right-click it there and choose Exit, then press Update again.");
+                    reopen = true;
+                    Thread.Sleep(800); // OBS lets go of its files
+                }
                 if (removing) r = Core.Uninstall((p, what) => { Say(p, what); Thread.Sleep(150); });
                 else r = Core.Install((p, what) => { Say(p, what); Thread.Sleep(15); });
                 ok = true;
@@ -1490,7 +1575,8 @@ class Setup : Form
                 if (!ok || removing) { Show(6); return; }
                 if (updating)
                 {
-                    // An update keeps every account, so it goes straight to the end.
+                    // An update keeps every account, so it goes straight to the end, and OBS opens again if it was open.
+                    if (reopen) { Core.OpenObs(); result = "Updated to " + Core.Version + ". The old version is gone and OBS is opening with the new one, ready to go. Your accounts and settings are kept."; }
                     body.Text = "Your accounts and settings are kept.";
                     var t = new System.Windows.Forms.Timer { Interval = 700 };
                     t.Tick += delegate { t.Stop(); t.Dispose(); Show(6); };

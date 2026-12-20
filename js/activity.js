@@ -92,6 +92,8 @@
 
   const { el, settings } = MCH;
   const { accounts, label, logo, boxes, section, renderPanel, openPanel } = MCH.app;
+  // Only the platforms you are signed in to (or have added), so the lists stay short.
+  const yours = () => { const l = Object.keys(SENDS).filter((p) => accounts.some((a) => a.platform === p && !a.link)); return l.length ? l : Object.keys(SENDS); };
   const alone = !!MCH.activityOnly; // pulled out into its own dock or window
   const view = document.getElementById('activity');
   const KINDS = { follows: ['personPlus', 'Follows'], subs: ['star', 'Subs and members'], gifts: ['gift', 'Gifts, bits, Super Chats'], raids: ['people', 'Raids and hosts'], points: ['pts', 'Channel Points'], shares: ['reply', 'Shares'], likes: ['heart', 'Likes'], joins: ['person', 'People joining'], other: ['line', 'Hype trains, goals, polls, ads'] };
@@ -452,7 +454,7 @@
     master.addEventListener('change', () => { settings.actSound = master.checked; save3(); });
     const vol = el('input', { type: 'range', min: 0, max: 100, value: settings.actVolume, 'aria-label': 'All sounds volume' });
     vol.addEventListener('change', () => { settings.actVolume = Number(vol.value); MCH.saveSettings(); play(); });
-    const fors = ['all', ...Object.keys(SENDS)].map((p) => { const on = soundFor === p, b = el('button', { type: 'button', class: 'actPlat' + (p === 'all' ? ' all' : '') + (on ? ' sel' : ''), style: p === 'all' ? '' : '--c:' + COLOR[p], on: { click: () => { soundFor = p; drawn = ''; after(); } } }, p === 'all' ? '' : el('span', { class: 'actMk' }, logo(p)), el('span', { class: 'nm' }, p === 'all' ? 'All platforms' : PNAME[p])); b.setAttribute('aria-pressed', String(on)); return b; });
+    const fors = ['all', ...new Set([...yours(), ...(soundFor === 'all' ? [] : [soundFor])])].map((p) => { const on = soundFor === p, b = el('button', { type: 'button', class: 'actPlat' + (p === 'all' ? ' all' : '') + (on ? ' sel' : ''), style: p === 'all' ? '' : '--c:' + COLOR[p], on: { click: () => { soundFor = p; drawn = ''; after(); } } }, p === 'all' ? '' : el('span', { class: 'actMk' }, logo(p)), el('span', { class: 'nm' }, p === 'all' ? 'All platforms' : PNAME[p])); b.setAttribute('aria-pressed', String(on)); return b; });
     const kinds = soundFor === 'all' ? Object.keys(KINDS) : SENDS[soundFor];
     const rows = kinds.map((k) => {
       const name = CHIP[k], own = soundFor === 'all' || S[soundFor][k].tone !== 'same', cur = soundOf(soundFor, k);
@@ -482,7 +484,7 @@
       check('Platform tabs at the top', 'actPlatTabs', 'All, Twitch, TikTok, Kick and YouTube, to split Activity up by platform.'),
       select('Filters', 'actMulti', { many: 'Click several to combine them', one: 'One at a time' }),
       check('Theme light shows through Activity', 'actLight', 'With a moving theme, its light and effects show behind Activity too.'), ...(alone ? [] : [check('Show these in chat too', 'eventsInChat', 'Not while Activity is beside chat or pulled out, so alerts stay in one place.'), check('Show Activity beside chat', 'split')]));
-    const plats = Object.keys(SENDS);
+    const plats = yours();
     const grid = el('table', { class: 'actGrid' }, el('tr', {}, el('th', {}, 'Show'), ...plats.map((p) => el('th', { title: MCH.look.platforms[p] }, logo(p)))), ...Object.entries(KINDS).map(([k, [, name]]) => el('tr', {}, el('td', {}, name), ...plats.map((p) => {
       if (!SENDS[p].includes(k)) return el('td', { class: 'dim', title: MCH.look.platforms[p] + ' does not send this' }, '–');
       const c = el('input', { type: 'checkbox', checked: !settings.actOff.includes(p + '.' + k), 'aria-label': name + ' on ' + MCH.look.platforms[p] });
