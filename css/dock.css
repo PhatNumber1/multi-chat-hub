@@ -708,7 +708,9 @@ body:not(.statsMode) #today { display: none !important; }
 .swSum { display: flex; flex-wrap: wrap; gap: 3px 14px; padding: 6px 10px; border-radius: 9px; background: var(--sel); border: 1px solid var(--sel2); color: var(--text2); font-size: 12.5px; }
 .swSum b { color: var(--hi); font-size: 14.5px; margin: 0 2px 0 4px; }
 .swSum .ico { width: 14px; height: 14px; }
-.swChips { display: flex; gap: 4px; overflow-x: auto; }
+.bxAll { container-type: inline-size; }
+@container (max-width: 400px) { .bxAll > .bxTiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.swChips { display: flex; flex-wrap: wrap; gap: 4px; }
 .swChip { display: flex !important; align-items: center; gap: 6px; flex: none; max-width: 190px; padding: 4px 10px; border: 1px solid var(--line); border-bottom: 0; border-top: 2px solid var(--c); border-radius: 8px 8px 0 0; background: #26272d; font-size: 12.5px; }
 .swChip .acctName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .swChip b { font-size: 13px; }
@@ -1433,3 +1435,211 @@ body.watching #watch.at-bottom { border-bottom: 0; border-top: 1px solid var(--l
 /* Pop-ups are always solid, even when a theme's boxes are see-through */
 .actPop, .actMenu, #menu, .wsFly, .ppCard, #card { background: linear-gradient(var(--box), var(--box)), linear-gradient(var(--bg), var(--bg)), #16141b; }
 .actSRow select { min-width: 84px; }
+
+/* Activity's filters go onto a second line in a narrow dock, so nothing is ever cut off */
+.actPlats { flex-wrap: wrap; overflow: visible; }
+.actBar { position: relative; flex-wrap: wrap; }
+.actKinds { display: contents; }
+.actBar .actMore { position: static; margin-left: 0; }
+.actBar .actMenu { left: auto; right: 0; top: calc(100% + 4px); }
+.actBar .actSpk { margin-left: auto; }
+.actSum span { min-width: 0; }
+.actSum button { flex: none; white-space: nowrap; }
+
+/* ---------- profiles ---------- */
+#profBtn { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 170px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--box); font-size: 13px; font-weight: 600; }
+#profBtn:hover { border-color: var(--purple-hover); }
+#profBtn .ico { width: 14px; height: 14px; }
+#profBtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#profBtn i { flex: none; width: 0; height: 0; border: 4px solid transparent; border-top-color: var(--text2); border-bottom: 0; }
+.barLeft > :not(#profBtn) { flex: none; }
+@media (max-width: 520px) { #profBtn { max-width: 104px; padding: 3px 7px; } #profBtn .ico { display: none; } }
+@media (max-width: 400px) { #profBtn { max-width: 64px; } .barLeft { gap: 5px; } }
+.clean #profBtn, .clean #moveBtn { display: none; }
+#profMenu { position: absolute; z-index: 12; width: 270px; max-width: calc(100% - 8px); max-height: 80%; overflow-y: auto; padding: 6px; border: 1px solid var(--line2); border-radius: 11px; box-shadow: 0 14px 34px #000a; }
+.pfRow { display: flex; align-items: center; border-radius: 8px; }
+.pfRow.on, .pfRow:hover { background: var(--sel); }
+.pfPick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 7px 8px; border: 0; background: none; text-align: left; }
+.pfPick:hover:not(:disabled), .pfNew:hover:not(:disabled) { background: none; color: var(--hi); }
+.pfPick i { flex: none; width: 14px; font-style: normal; color: var(--lilac); }
+.pfPick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pfNew { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 4px; padding: 8px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; text-align: left; }
+.pfNew .ico { width: 15px; height: 15px; }
+#profMenu p { margin: 2px 8px 4px; font-size: 12.5px; }
+.pfList { margin: 6px 0; }
+
+/* ---------- small buttons in each account's box ---------- */
+.bxQuick { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: 5px; }
+.qBtn { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--plain); font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.qBtn .ico { width: 13px; height: 13px; stroke: currentColor; }
+.goBtn, button.qBtn.goBtn { background: #1f7a43; border-color: #2c9a57; color: #fff; }
+button.goBtn:hover:not(:disabled) { background: #27924f; }
+.endSure.go { color: #a5f0c0; }
+/* Very narrow boxes keep the name, the viewers and the numbers */
+@container (max-width: 235px) { .bxCard .bxCardHead :is(.bxTag, .dot), .bxCard .bxView small, .bxCard .bxMod span, .bxCard .bxFoot .bxTop { display: none; } .bxCard .bxCardHead .statMain { gap: 5px; } .bxCard .bxGrid { grid-template-columns: minmax(0, 1fr); } }
+/* Boxes three or four across: the buttons get a line of their own under the name */
+@container (max-width: 455px) {
+  .bxCard > .bxCardHead { flex-wrap: wrap; }
+  .bxCard > .bxCardHead > .statMain { flex: 1; }
+  .bxCard > .bxCardHead > .bxQuick { order: 5; flex: 1 0 100%; margin: 5px 0 0; }
+  .bxQuick > .qBtn, .bxQuick > .endBtn { flex: 1 1 0; justify-content: center; margin: 0; min-height: 24px; }
+}
+/* The narrowest boxes: name on its own line, viewers and chat under it, buttons as icons */
+@container (max-width: 150px) {
+  .bxCard > .bxCardHead > .statMain { flex: 1 0 100%; flex-wrap: wrap; row-gap: 2px; }
+  .bxCard > .bxCardHead .acctName { flex: 1 1 0; min-width: 0; }
+  .bxCard > .bxCardHead .bxView { flex: 1 0 100%; margin: 0; }
+  .bxCard > .bxCardHead > .chatBtn { display: none; }
+  .bxQuick > .qBtn:not(.goBtn) span { display: none; }
+  .bxStat b { flex: none; }
+}
+/* A number is never cut in half: its word goes first (point at it to see what it is) */
+@container (max-width: 100px) { .bxStat small { display: none; } }
+:is(.sbName, .rwRow, .swPanel) .qBtn:not(.goBtn) span { display: none; }
+:is(.sbName, .rwRow, .swPanel) .qBtn:not(.goBtn) { padding: 1px 5px; }
+@media (max-width: 559px) { :is(.sbName, .rwRow) .qBtn span { display: none; } :is(.sbName, .rwRow) .qBtn { padding: 1px 5px; } }
+/* Short docks: icons in the name row, so the boxes stay slim */
+:is(.snug, .tinySize, .mini) .bxCard > .bxCardHead { flex-wrap: nowrap; }
+:is(.snug, .tinySize, .mini) .bxCard > .bxCardHead > .bxQuick { order: 0; flex: none; margin: 0 0 0 4px; }
+:is(.snug, .tinySize, .mini) .bxQuick > .qBtn { flex: none; padding: 1px 5px; min-height: 20px; }
+:is(.snug, .tinySize, .mini) .bxQuick > .endBtn { flex: none; min-height: 20px; }
+:is(.snug, .tinySize, .mini) .qBtn span { display: none; }
+
+/* ---------- tabs: your own, and room for many ---------- */
+#tabPlus { flex: none; padding: 2px 9px; border: 0; background: none; color: var(--lilac); font-size: 17px; line-height: 1; }
+#tabPlus:hover { background: var(--tab-hover, #282a31); }
+#tabs.tight .tab:not([aria-pressed=true]) > .ico + span { display: none; }
+#tabs.tight .tab { padding-left: 2px; padding-right: 2px; }
+#tabs.tight.tabs-text .tab > .ico { display: inline; }
+@media (max-width: 300px) { #tabPlus { display: none; } }
+
+/* ---------- pages of your own buttons ---------- */
+.brd { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 7px; }
+.brdBtn { min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px; border: 1px solid color-mix(in srgb, var(--k, var(--line)) 70%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--k, transparent) 34%, var(--box)); line-height: 1.2; overflow-wrap: anywhere; }
+.brdBtn:hover:not(:disabled) { background: color-mix(in srgb, var(--k, var(--purple)) 55%, var(--box)); }
+.brdBtn b { color: var(--hi); font-weight: 600; }
+.brdBtn small { color: var(--text2); font-size: 11.5px; }
+.brdBtn.run { border-color: #3ecf6b; }
+.brdBtn.run b { font-size: 17px; }
+.brdFoot { display: flex; align-items: center; gap: 8px; min-height: 26px; margin-top: 7px; color: var(--text2); font-size: 12.5px; }
+.brdFoot span { flex: 1; min-width: 0; }
+.brdFoot button { flex: none; padding: 2px 9px; font-size: 12.5px; }
+#panel > .brdBox, #panel > .clipBox, #panel > .head:has(+ .clipBox), #panel > .head:has(+ .brdBox) { max-width: 860px; }
+.brdTabs, .brdAdd > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.brdTabs button.on { background: var(--sel); border-color: var(--purple-hover); }
+.brdTabs button, .brdAdd button { padding: 3px 11px; border-radius: 14px; font-size: 13px; }
+.brdName, .clipDir { display: flex; gap: 6px; margin: 10px 0; }
+#panel :is(.brdName, .clipDir, .brdRow) input[type=text] { flex: 1; min-width: 0; margin: 0; }
+.brdName button, .clipDir button { flex: none; }
+.brdRow { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 5px 7px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hover); }
+.brdRow > * { min-width: 0; }
+@media (max-width: 719px) { .brdRow > span:empty { display: none; } }
+@media (min-width: 720px) { .brdRow { grid-template-columns: 118px 1fr 1fr auto; } .brdRow > select:nth-of-type(2) { grid-column: 2 / 4; grid-row: 2; } }
+.brdWhat { color: var(--text2); font-size: 13px; }
+.brdEnd { display: flex; align-items: center; justify-content: flex-end; }
+.brdEnd input[type=color] { flex: none; width: 32px; height: 26px; padding: 1px; border: 1px solid var(--line2); border-radius: 6px; background: var(--field); }
+.brdAdd { margin: 8px 0; }
+.brdAdd b { display: block; margin-bottom: 4px; color: var(--text2); font-size: 12.5px; }
+
+/* ---------- clips ---------- */
+.clipBtn { align-items: center; gap: 5px; margin-right: 6px; padding: 4px 11px; border: 1px solid var(--line2); border-radius: 6px; color: var(--text); font-size: 13px; }
+.clipBtn[hidden] { display: none; }
+.clipBtn .ico { width: 16px; height: 16px; }
+@media (max-width: 420px) { .clipBtn span { display: none; } .clipBtn { padding: 4px 7px; margin-right: 3px; } }
+@media (max-height: 430px) { .clipBtn { order: 3; } .clipBtn span { display: none; } }
+.clipBig { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 11px; font-size: 16px; }
+.clipBig .ico { stroke: currentColor; }
+.clipLens { display: grid; grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 5px; margin-top: 7px; }
+.clipLens button { padding: 5px 4px; border-radius: 8px; font-size: 13px; white-space: nowrap; }
+.clipLens .on { background: var(--sel); border-color: var(--purple-hover); color: var(--hi); font-weight: 600; }
+.clipBox .clipSt { margin: 8px 0; color: var(--text2); font-size: 13px; overflow-wrap: anywhere; }
+.clipSt i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--dim2, #777); }
+.clipSt.ok i { background: #3ecf6b; }
+.clipSt.bad i { background: var(--warn); }
+.clipList h3 { margin: 12px 0 4px; font-size: 13px; color: var(--text2); }
+.clipRow { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 6px 0; border-top: 1px solid var(--hover); }
+.clipRow > span { flex: 1 1 110px; min-width: 0; }
+.clipRow b { display: block; font-weight: 600; }
+.clipRow small { color: var(--dim); }
+.clipRow button { flex: none; padding: 2px 9px; font-size: 12.5px; }
+#clipPop { position: fixed; z-index: 30; right: 8px; bottom: 58px; max-width: min(360px, calc(100% - 16px)); padding: 10px 12px; border: 1px solid var(--line2); border-radius: 11px; box-shadow: 0 12px 30px #000a; }
+#clipPop b { display: flex; align-items: center; gap: 6px; }
+#clipPop small { display: block; margin-top: 3px; color: var(--text2); overflow-wrap: anywhere; }
+#clipPop small.warnText { color: var(--warn); }
+#clipPop .row { flex-wrap: wrap; margin-top: 8px; }
+#clipPop button { padding: 3px 10px; font-size: 13px; }
+
+/* ---------- Move things: every part a piece ---------- */
+#park { display: none !important; }
+#lay, #layBar { flex: none; }
+#lay[hidden], #layBar[hidden] { display: none; }
+body.moved #lay { position: relative; flex: 1 1 0; min-height: 0; display: flex; padding: 5px 6px 6px; overflow: hidden; }
+body.moved #top { padding-bottom: 4px; }
+.n { display: flex; gap: 6px; flex: 1 1 0; min-width: 0; min-height: auto; }
+.n.col { flex-direction: column; }
+.n.fix { flex: 0 0 auto; }
+.pane { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 9px; }
+.pane:not(.flat) { min-height: 110px; }
+.pane.flat { flex: 0 0 auto; min-height: 0; }
+.n.row > .pane.flat, .n.row > .n.fix { flex: 1 1 0; }
+.in { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.pane:not(.flat) > .in { flex-basis: 0; }
+.in > #chatWrap { flex: 1 1 0; }
+.in > #activity { position: static; flex: 1 1 0; min-height: 0; background: none; padding: 6px 8px; }
+.in-chat, .in-act, .in-watch, .in-clips { border: 1px solid var(--line); border-radius: 9px; }
+.in-act, .in-watch, .in-clips { background: var(--box); }
+.in-clips { overflow-y: auto; padding: 8px 10px; }
+.in > #send { border: 0; }
+.pane[data-id=send], .pane[data-id=send] > .in, .pane[data-id=watch], .pane[data-id=watch] > .in { overflow: visible; }
+#lay.measure .pane, #lay.measure .in { overflow: hidden; }
+#lay.measure .in-clips { overflow-y: auto; }
+.pane[data-id=send] { z-index: 4; }
+/* Several pinned messages never push chat away */
+.in-chat #pins { max-height: 45%; overflow-y: auto; }
+.in > #send { container-type: inline-size; }
+@container (max-width: 520px) { .in #raidSlot .raidGo span { display: none; } .in #raidSlot .raidGo::after { content: 'End / Raid'; } }
+@container (max-width: 430px) { .in #send .msgTool.extra, .in .clipBtn span { display: none; } .in .clipBtn { padding: 4px 7px; margin-right: 3px; } }
+@container (max-width: 330px) { .in #raidSlot .raidGo::after { content: 'Raid'; } .in #raidSlot #raid .raidGo { padding: 4px 8px; } .in .coinPill { display: none; } }
+.pane[data-id=watch] { z-index: 3; }
+.in > #live { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.in > #live .liveMain { grid-row: auto; grid-column: 1; justify-self: stretch; justify-content: flex-end; }
+.in > #stats, .in > #overall { width: 100%; }
+.in > #tabs { margin-top: 0; }
+.acctHost { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.acctHost > .bxCard { flex: 1; }
+.brdBox { min-width: 0; }
+.in > .brdBox { padding: 2px; }
+.in > #watch { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; --ws: 34px; }
+.in > #watch.wide .wsHead { flex-direction: row; align-items: center; justify-content: space-between; }
+.in > #watch .wsItem { width: auto; }
+.in > #watch .wsFly { left: 8px; right: auto; top: 34px; }
+.stk { flex: none; display: flex; flex-wrap: wrap; gap: 3px; padding: 4px 2px 0; }
+.stk button { max-width: 100%; padding: 3px 11px; border: 0; border-radius: 6px; background: var(--box); color: var(--text2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stk button.on { background: var(--purple); color: var(--on-accent); font-weight: 600; }
+.n > .div { display: none; }
+#layBar { position: relative; z-index: 11; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 4px 6px 0; padding: 6px 8px; border-radius: 9px; background: var(--sel); }
+#layBar > button { padding: 4px 11px; font-size: 13px; }
+#layTip { flex: 1 1 190px; height: 36px; display: flex; align-items: center; overflow: hidden; font-size: 13px; line-height: 1.3; }
+#layAdd { position: absolute; right: 8px; top: calc(100% + 4px); width: 230px; max-width: calc(100% - 16px); padding: 5px; border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 14px 34px #000a; }
+#layAdd button { display: block; width: 100%; padding: 5px 9px; border: 0; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#layAdd button:hover { background: var(--sel); }
+body.moving #moveBtn { background: var(--purple); color: var(--on-accent); }
+body.moving .pane { padding-top: 25px; border: 1px dashed var(--purple-hover); user-select: none; }
+body.moving .in { pointer-events: none; opacity: .78; }
+.grip { position: absolute; inset: 0 0 auto 0; z-index: 2; height: 25px; display: flex; align-items: center; gap: 5px; padding: 0 3px 0 8px; background: var(--sel); color: var(--hi); font-size: 12.5px; font-weight: 600; cursor: grab; touch-action: none; }
+.grip span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grip button { flex: none; padding: 0 7px; border: 0; background: none; color: var(--text2); }
+body.moving .stk button { cursor: grab; touch-action: none; outline: 1px dashed var(--purple-hover); outline-offset: -1px; }
+body.moving .n > .div { display: block; flex: none; z-index: 5; width: 6px; margin: 0 -6px; border-radius: 4px; background: var(--line2); cursor: col-resize; touch-action: none; }
+body.moving .n.col > .div { width: auto; height: 6px; margin: -6px 0; cursor: row-resize; }
+body.moving .n > .div:hover { background: var(--purple-hover); }
+.lift { opacity: .35; }
+.grab, .grab * { cursor: grabbing !important; }
+#layHint { position: fixed; z-index: 40; display: grid; place-items: center; border: 2px solid var(--purple-hover); border-radius: 9px; background: color-mix(in srgb, var(--purple) 38%, transparent); color: #fff; font-weight: 700; text-align: center; text-shadow: 0 1px 4px #000; pointer-events: none; }
+#layHint[hidden] { display: none; }
+#layGhost { position: fixed; z-index: 41; max-width: 260px; padding: 5px 12px; border: 1px solid var(--purple-hover); border-radius: 8px; background: var(--sel); color: var(--hi); font-weight: 700; pointer-events: none; }
+#profMenu, #layAdd, #clipPop, #layGhost { background: linear-gradient(var(--box), var(--box)), linear-gradient(var(--bg), var(--bg)), #16141b; }
+
+/* Never a scrollbar anywhere. Long lists still move with the mouse wheel. */
+.wsList, .wsList * { scrollbar-width: none; }
+#chat, #activity, .actFeed, #panel, .thList { scrollbar-gutter: auto; }

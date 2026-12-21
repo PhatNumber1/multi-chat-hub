@@ -1,6 +1,7 @@
 dist/
 /connect.js
 /golive.js
+/helper.js
 *.bak
 mockups/
 /accounts.js

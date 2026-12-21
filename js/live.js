@@ -188,6 +188,7 @@
     polling = false;
     if (mine === outs) {
       draw();
+      if (MCH.clips) MCH.clips.tick();
       // The list of outputs arrives after the settings were drawn; add it unless a password is being typed.
       const typed = document.querySelector('#panel input[type=password]');
       if (!listed && mine.list.length) { listed = true; if (!typed || !typed.value) renderPanel(); }
@@ -222,7 +223,7 @@
     let wasDown = false;
     // When OBS comes back, for example after an update or a restart, the accounts that dropped with it come back too.
     const onState = () => { if (id === run) { if (client && client.state === 'ok') { triedSaved = false; if (wasDown) { wasDown = false; MCH.accounts.reconnectDown(); } } else if (client && client.state === 'reconnecting' && client.reached) wasDown = true; draw(); poll(); } };
-    const onEvent = () => { if (id === run) poll(); };
+    const onEvent = (d) => { if (id !== run) return; if (MCH.clips) MCH.clips.onObs(d); poll(); };
     if (settings.demo) client = new DemoObs(onState, onEvent);
     else if (hasPassword) client = new ObsClient(settings.obsPort, password, onState, onEvent);
     else if (MCH.auto.has && await MCH.auto.use(true) && id === run) { usedAuto = true; return start(); }
@@ -270,6 +271,17 @@
     if (pick) return streams().find((o) => o.id === pick) || null;
     return guessFor(a);
   }
+  // Which stream a Start button starts. Stricter than End: only one you picked, one named for the platform,
+  // or OBS's own stream for your first Twitch account. It never guesses for anyone else.
+  function startFor(a) {
+    if (!a || a.link || a.off || !ready()) return null;
+    const o = outputFor(a);
+    if (!o || settings.endMap[a.id] || platformOf(label(o)) === a.platform) return o;
+    const first = settings.demo ? MCH.app.accounts.find((x) => x.platform === 'twitch') : settings.accounts.find((x) => x.platform === 'twitch');
+    return first && first.id === a.id ? o : null;
+  }
+  // For buttons: switches one output on or off. True when OBS says it did.
+  async function set(id, want) { const o = ready() && outs.find(id); return !!o && (o.active === want || await drive(o, want)); }
   // Ends just that one stream. True when OBS says it stopped.
   async function endOne(id) {
     const o = ready() && outs.find(id);
@@ -279,12 +291,14 @@
   function endSection(accounts) {
     const c = el('input', { type: 'checkbox', checked: settings.endButtons });
     c.addEventListener('change', () => { settings.endButtons = c.checked; MCH.saveSettings(); if (MCH.boxes) MCH.boxes.draw(true); });
-    const kids = [el('label', { class: 'check' }, c, 'Show a small End button on each live account'),
+    const tick = (key, text) => { const b = el('input', { type: 'checkbox', checked: settings.quick[key] }); b.addEventListener('change', () => { settings.quick[key] = b.checked; MCH.saveSettings(); if (MCH.boxes) MCH.boxes.draw(true); }); return el('label', { class: 'check' }, b, text); };
+    const kids = [el('p', { class: 'dim' }, 'Small buttons in each account’s own box. They never show on your stream.'), tick('start', 'Start: goes live on that account while it is offline'), el('label', { class: 'check' }, c, 'End: ends the stream on that account while it is live'),
+      tick('marker', 'Marker: marks this moment in your Twitch video'), tick('ad', 'Ad: runs ads on Twitch, as long as you picked under Ads'),
       el('p', { class: 'dim' }, settings.confirmLive ? 'It asks “End? Yes / No” first. Turn off “Ask before starting or ending one stream” in Go Live to end in one click.' : 'It ends in one click, since “Ask before starting or ending one stream” is off in Go Live.')];
     const real = accounts.filter((a) => !a.link);
     if (!ready()) kids.push(el('p', { class: 'dim' }, 'Connect OBS to choose which stream each account ends.'));
     else if (real.length) {
-      kids.push(el('p', { class: 'dim' }, 'Which OBS stream each account ends. It is found from the stream’s name; change it if it guessed wrong.'));
+      kids.push(el('p', { class: 'dim' }, 'Which OBS stream each account starts and ends. It is found from the stream’s name; change it if it guessed wrong. Start only shows when it is sure.'));
       for (const a of real) {
         const g = guessFor(a), now = settings.endMap[a.id] || '';
         const s = el('select', { 'aria-label': 'Stream that ' + MCH.app.label(a) + ' ends' },
@@ -295,7 +309,7 @@
         kids.push(el('label', {}, MCH.look.platforms[a.platform] + ' · ' + MCH.app.label(a), s));
       }
     }
-    return MCH.app.section('End buttons', ...kids);
+    return MCH.app.section('Account buttons', ...kids);
   }
   // For TikTok Go Live: an Aitum output by its own name.
   const findOutput = (name) => (ready() ? outs.list.find((o) => o.kind === 'stream' && !o.main && o.name === name) || null : null);
@@ -366,7 +380,9 @@
   const stats = async () => (client && client.state === 'ok' ? client.request('GetStats') : null);
   const state = () => (client ? { state: client.state, note: client.note } : { state: 'off', note: 'Not set up' });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && client && client.state !== 'ok' && !settings.demo) reconnect(true); });
-  MCH.live = { busy: making, stats, reconnect, start, settingsSection, endSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord, streamingNow, endFor, findOutput, mainOutput, startMain, startOutput, outputFor, endOne, label };
+  MCH.live = { busy: making, stats, reconnect, start, settingsSection, endSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord, streamingNow, endFor, findOutput, mainOutput, startMain, startOutput, outputFor, startFor, endOne, label,
+    set, find: (id) => (ready() ? outs.find(id) || null : null), outputs: () => (ready() ? shown() : []), working: (id) => busy.get(id) || '', save: (o) => outs.saveClip(o),
+    obs: (type, data) => (client ? client.request(type, data) : Promise.reject(new Error('OBS is not connected'))) };
   setInterval(poll, 2000);
   start();
 })();

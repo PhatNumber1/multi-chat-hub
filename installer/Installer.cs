@@ -27,7 +27,7 @@ static class RumbleHelper
     public static void Stop()
     {
         foreach (var p in Process.GetProcessesByName("MultiChatHubHelper"))
-            try { p.Kill(); p.WaitForExit(3000); } catch (Exception) { }
+            try { if (Core.SkipObsCheck && !string.Equals(p.MainModule.FileName, Exe, StringComparison.OrdinalIgnoreCase)) continue; p.Kill(); p.WaitForExit(3000); } catch (Exception) { } // a test never stops the real one
     }
     public static void Turn(bool on)
     {
@@ -182,6 +182,8 @@ static class Core
         if (File.Exists(listF)) File.Delete(listF);
         var ask = Path.Combine(Target, "golive.js");
         if (File.Exists(ask)) File.Delete(ask);
+        var clips = Path.Combine(Target, "helper.js"); // the helper's key for clips
+        if (File.Exists(clips)) File.Delete(clips);
         if (!SkipObsCheck && File.Exists(Shortcut)) File.Delete(Shortcut);
         // TikTok Go Live's accounts, and each one's own Live Center sign-in.
         if (File.Exists(GoLiveStore.File_)) File.Delete(GoLiveStore.File_);

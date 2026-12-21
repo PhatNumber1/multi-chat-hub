@@ -2,14 +2,20 @@
 // small program reads it for the dock and hands it over on this PC only (127.0.0.1).
 // It has no window, answers only the dock, and can only ever fetch Rumble's Live Stream API
 // and YouTube's public video feed of a channel (to see who you subscribe to is live, for free).
+// It also puts the clips OBS just saved in the folder you picked, and opens them. That part needs
+// a key made fresh each time it starts and kept in a file next to the dock, so no web page can use it.
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Multi Chat Hub Helper")]
 [assembly: AssemblyProduct("Multi Chat Hub")]
@@ -33,6 +39,7 @@ static class Helper
             TcpListener l;
             try { l = new TcpListener(IPAddress.Loopback, Port); l.Start(); }
             catch (SocketException) { return; }
+            Clips.MakeKey();
             while (true)
             {
                 TcpClient c;
@@ -68,6 +75,13 @@ static class Helper
                 if (first[0] == "OPTIONS") { Send(s, 204, ""); return; }
                 if (first[0] != "GET") { Send(s, 405, ""); return; }
                 if (first[1] == "/ping") { Send(s, 200, "{\"ok\":true}"); return; }
+                if (first[1].StartsWith("/clips/"))
+                {
+                    c.SendTimeout = 60000;
+                    int cs; var cb = Clips.Answer(first[1], out cs);
+                    Send(s, cs, cb);
+                    return;
+                }
                 var f = FeedRe.Match(first[1]);
                 if (f.Success)
                 {
@@ -148,5 +162,136 @@ static class Helper
         var hb = Encoding.ASCII.GetBytes(h);
         s.Write(hb, 0, hb.Length);
         s.Write(b, 0, b.Length);
+    }
+}
+
+// Moves the clip OBS just saved into your clips folder, and opens clips.
+static class Clips
+{
+    static string key = "";
+    static readonly object one = new object();
+    static readonly Regex Full = new Regex(@"^[A-Za-z]:\\[^<>:""/|?*\x00-\x1f]{0,240}$");
+    static readonly Regex Video = new Regex(@"\.(mp4|mkv|mov|flv|ts|m4v)$", RegexOptions.IgnoreCase);
+    static readonly Regex Device = new Regex(@"^(con|prn|aux|nul|com\d|lpt\d)$", RegexOptions.IgnoreCase);
+
+    static string KeyFile { get { return Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "helper.js"); } }
+
+    public static void MakeKey()
+    {
+        try
+        {
+            var b = new byte[32];
+            using (var r = RandomNumberGenerator.Create()) r.GetBytes(b);
+            var k = BitConverter.ToString(b).Replace("-", "").ToLowerInvariant();
+            File.WriteAllText(KeyFile, "window.MCH_HELPER = '" + k + "';\n", new UTF8Encoding(false));
+            key = k;
+        }
+        catch (Exception) { key = ""; } // clips then stay where OBS saves them
+    }
+    static bool Fits(string t)
+    {
+        if (key.Length != 64 || t == null || t.Length != 64) return false;
+        int d = 0;
+        for (int i = 0; i < 64; i++) d |= t[i] ^ key[i];
+        return d == 0;
+    }
+    static string Json(string name, string v) { return "{\"" + name + "\":\"" + v.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}"; }
+    // A plain path on this PC: a drive letter, no .. parts, nothing odd in it.
+    static string Safe(string p)
+    {
+        if (p == null || !Full.IsMatch(p)) return null;
+        foreach (var part in p.Substring(3).Split('\\')) if (part == ".." || part == "." || Device.IsMatch(part.Split('.')[0])) return null;
+        return Path.GetFullPath(p);
+    }
+    static string Name(string t)
+    {
+        t = Regex.Replace(t ?? "", @"[<>:""/\\|?*\x00-\x1f]+", " ").Trim().TrimEnd('.', ' ');
+        if (t.Length > 60) t = t.Substring(0, 60).TrimEnd('.', ' ');
+        return Device.IsMatch(t.Split('.')[0].Trim()) ? "_" + t : t;
+    }
+
+    public static string Answer(string url, out int status)
+    {
+        status = 200;
+        int q = url.IndexOf('?');
+        var a = new Dictionary<string, string>();
+        if (q > 0)
+            foreach (var x in url.Substring(q + 1).Split('&'))
+            {
+                int e = x.IndexOf('=');
+                if (e > 0) a[x.Substring(0, e)] = Uri.UnescapeDataString(x.Substring(e + 1).Replace('+', ' '));
+            }
+        Func<string, string> get = k => a.ContainsKey(k) ? a[k] : "";
+        if (q < 0 || !Fits(get("t"))) { status = 403; return Json("error", "not allowed"); }
+        switch (url.Substring(0, q))
+        {
+            case "/clips/save": lock (one) return Save(get("from"), get("dir"), get("sub"), get("name"));
+            case "/clips/open": return Open(get("path"), get("how") == "play");
+            case "/clips/pick": return Pick();
+        }
+        status = 404;
+        return Json("error", "not found");
+    }
+
+    static string Save(string from, string dir, string sub, string name)
+    {
+        // Only a video that was written just now, which is what OBS does when it saves a clip.
+        var f = Safe(from.Replace('/', '\\'));
+        if (f == null || !Video.IsMatch(f) || !File.Exists(f) || DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromMinutes(5)) return Json("error", "no such clip");
+        var to = dir.Length > 0 ? Safe(dir) : Path.Combine(Path.GetDirectoryName(f), "Clips");
+        if (to == null) return Json("error", "bad folder");
+        try
+        {
+            sub = Name(sub);
+            if (sub.Length > 0) to = Path.Combine(to, sub);
+            Directory.CreateDirectory(to);
+            // OBS can take a moment to finish the file.
+            for (int i = 0; ; i++)
+            {
+                try { using (File.Open(f, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { } break; }
+                catch (IOException) { if (i > 80) throw; Thread.Sleep(250); }
+            }
+            name = Name(name);
+            if (name.Length == 0) name = "Clip";
+            var ext = Path.GetExtension(f);
+            var end = Path.Combine(to, name + ext);
+            for (int i = 2; File.Exists(end); i++) end = Path.Combine(to, name + " (" + i + ")" + ext);
+            File.Move(f, end);
+            return Json("path", end);
+        }
+        catch (Exception) { return Json("error", "could not move it"); }
+    }
+    // Shows a clip in its folder, or plays it in your own video player.
+    static string Open(string path, bool play)
+    {
+        var f = Safe(path.Replace('/', '\\'));
+        if (f == null || !Video.IsMatch(f) || !File.Exists(f)) return Json("error", "gone");
+        try { Process.Start("explorer.exe", play ? "\"" + f + "\"" : "/select,\"" + f + "\""); return Json("ok", "yes"); }
+        catch (Exception) { return Json("error", "could not open it"); }
+    }
+    static int picking = 0;
+    static string Pick()
+    {
+        if (Interlocked.Exchange(ref picking, 1) == 1) return Json("dir", "");
+        string got = "";
+        var t = new Thread(() =>
+        {
+            try
+            {
+                using (var top = new Form { TopMost = true, ShowInTaskbar = false, StartPosition = FormStartPosition.CenterScreen, Width = 1, Height = 1, Opacity = 0 })
+                using (var d = new FolderBrowserDialog { Description = "Choose where your clips go" })
+                {
+                    top.Show();
+                    top.Activate();
+                    if (d.ShowDialog(top) == DialogResult.OK) got = d.SelectedPath;
+                }
+            }
+            catch (Exception) { }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        picking = 0;
+        return Json("dir", got);
     }
 }

@@ -2,14 +2,14 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.19.4.** Twitch, Kick, YouTube, TikTok, Facebook, Instagram and Rumble in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.20.0.** Twitch, Kick, YouTube, TikTok, Facebook, Instagram and Rumble in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.19.4.exe` from the Releases page and pick **First time setup**. A bar shows the install, then you add your accounts one at a time (Twitch with a code, TikTok, Kick, YouTube, Facebook, Instagram, Rumble, X or any link, each with a How to get the key guide), put them in order and pick a style, so the dock is ready the first time OBS opens. Every step can be skipped. Older versions are under [All versions](#all-versions).
+2. Run `MultiChatHub-Setup-0.20.0.exe` from the Releases page and pick **First time setup**. A bar shows the install, then you add your accounts one at a time (Twitch with a code, TikTok, Kick, YouTube, Facebook, Instagram, Rumble, X or any link, each with a How to get the key guide), put them in order and pick a style, so the dock is ready the first time OBS opens. Every step can be skipped. Older versions are under [All versions](#all-versions).
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again and pick **Update** (just a progress bar, everything kept) or **Uninstall** (removes everything: the files, both docks, and the dock's saved sign-ins, keys and chat history; your other docks are not touched). It is not signed yet, so Windows may show a warning.
@@ -22,6 +22,7 @@ Every version can still be downloaded. Newest first. To go back to an older one,
 
 | Version | Date | What's new | Download |
 |---|---|---|---|
+| 0.20.0 | 2026-12-21 | Profiles; Move things (drag, snap, stack as tabs); your own button tabs and timers; Clips; buttons in each account's box | [MultiChatHub-Setup-0.20.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.20.0/MultiChatHub-Setup-0.20.0.exe) |
 | 0.19.4 | 2026-12-20 | YouTube subscriptions in Live now; TikTok live checks fixed; only your platforms show | [MultiChatHub-Setup-0.19.4.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.19.4/MultiChatHub-Setup-0.19.4.exe) |
 | 0.19.3 | 2026-12-20 | Drag and snap the watch list around chat; demo streams, page position and see-through Sounds fixes | [MultiChatHub-Setup-0.19.3.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.19.3/MultiChatHub-Setup-0.19.3.exe) |
 | 0.19.2 | 2026-12-20 | Live now tab and watch list with viewer counts; bigger profile pictures; guided setup (accounts, order, style); TikTok Go Live for several accounts; cleaner Activity bar with sounds per kind and platform; Facebook, Instagram and Rumble chat; Trovo removed (it shut down) | [MultiChatHub-Setup-0.19.2.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.19.2/MultiChatHub-Setup-0.19.2.exe) |
@@ -116,6 +117,14 @@ The box at the bottom works like Twitch's: your badges on the left (click for ev
 
 Only Twitch can be typed into from the dock. In the chat picker, TikTok, Kick and YouTube open their own chat to type in, signed in as you.
 
+## Profiles
+
+The menu at the top left (**Default**, **Profile 1**, **2**, **3**, and as many as you add) switches the whole setup: layout, tabs, colors, sounds and what shows. Changes save to the profile you are in. Accounts, sign-ins, commands and history are shared by all of them.
+
+## Move things
+
+Press the four-way arrow at the top and drag any piece by its title. It snaps to the side of another piece or to an edge of the window. Drop it on the middle of another piece to stack them as tabs, like docks in OBS. Drag the lines to resize, hide a piece with X, and bring any back with **Add a piece**: each account, the totals, chat, Activity, the text bar, the tabs, the watch list, Clips and your own tabs. **Undo**, **Start over** and **Done** are at the top. Everything shrinks to fit, so there are no scrollbars.
+
 ## Activity
 
 Follows, subs, gifts, bits, raids, Channel Points and more from every account, in one feed:
@@ -143,6 +152,12 @@ Follows, subs, gifts, bits, raids, Channel Points and more from every account, i
 
 **Chat**, **Activity**, **Stream** (title, category, tags, language and labels for Twitch, with presets), **Commands** (your own chat commands, and your StreamElements ones) and **Actions**. Reorder, rename, hide or move the tab row in **Settings > Layout and tabs > Tabs**.
 
+**Your own tabs:** press **+** beside the tabs and fill it with buttons: any Twitch action, a clip, timers (start, end, add time), OBS scenes, mute, show or hide a source, record, go live, a chat message, a command or a link. Name, color and order each one in **Settings > Layout and tabs > My tabs**.
+
+## Clips
+
+**Clip**, by the message box, saves the last 15 seconds to 5 minutes as a video, using OBS's own Replay Buffer. In **Settings > Go Live, Raid and Ads > Clips** you pick the length, what to clip (the main screen, Aitum's vertical screen, a Twitch clip), the folder and how clips are sorted. Mods can type `!clip` if you allow it. The **Clips** tab lists recent ones with Play and Folder. The dock's helper on your PC moves the file; nothing is uploaded except the Twitch clip.
+
 ## Quick Actions
 
 The **Actions** tab is every Twitch action the dock can do, in Twitch's colors: Stream, Community, Chat, Monetize, Safety and People. Press **Edit** to add or remove them, like Twitch's own quick actions. Actions Twitch keeps to its own site are marked "Opens Twitch".
@@ -160,7 +175,7 @@ The Go Live button controls OBS itself: its stream, recording, replay buffer and
 - **Live now:** a tab with everyone live that you follow on Twitch plus the people you pick on Twitch, Kick, YouTube and TikTok, with viewer counts. A slim **watch list** beside chat shows the same people as pictures with viewer counts. Watch opens their stream in its own window, never on your stream.
 - **Profile pictures:** click one in chat to see it big, with quick buttons.
 - **Raid history:** everyone you raided, newest first, with their picture, how many viewers you sent, how many they had, their category, and whether it went through, was cancelled or was not accepted. Totals at the top, Raided / Not raided, search, and a menu on each to open their page, add them to Try these first or Never raid, or copy the name. Open it from the Activity tab, the Raid Random settings or right after a raid. The last 500 raids stay on this PC; raids you start on Twitch itself are added while the dock is open.
-- **End buttons:** each live account has a small red **End**. It asks "End? Yes / No" in the same row (or ends at once if "Ask before starting or ending one stream" is off) and stops only that account's OBS stream. Which stream each account ends is found from the stream's name and can be changed in Settings > Go Live, Raid and Ads > End buttons.
+- **Account buttons:** each account's box has its own **Start** while it is off, and **End**, **Marker** and **Ad** (Twitch) while it is live. Start and End ask "Yes / No" in the same row (or ends at once if "Ask before starting or ending one stream" is off) and starts or stops only that account's OBS stream. Which stream belongs to each account is found from the stream's name and can be changed in Settings > Go Live, Raid and Ads > Account buttons.
 - **Ads** (Settings > Go Live, Raid and Ads): a length slider for ads you run yourself, your next automatic ad with snoozes left, and Snooze. Twitch's own ad schedule is changed in its Creator Dashboard.
 - **TikTok Go Live** in your Start menu handles TikTok's new key each time, for one TikTok account or several. Each account has its own Live Center window (Edge or Chrome) so sign-ins never mix, and streams to an Aitum Stream Suite output or OBS's own stream. Copy each key, and the dock starts every stream after one countdown. Keys are never saved.
 

@@ -378,5 +378,22 @@
     const s = JSON.stringify(twitch().map((a) => [label(a), a.status, a.viewers, a.scopes]));
     if (s !== sig) { sig = s; draw(); }
   }
-  MCH.mod = { update, close, settingsSection, runTile, groups: GROUPS };
+  // One action straight from a button of yours, without opening the Actions page. acct: '' for the account that is live.
+  async function direct(id, acct, opt) {
+    const t = GROUPS.map(([, , x]) => x[id]).find(Boolean), list = twitch();
+    const a = list.find((x) => x.id === acct) || list.find((x) => x.viewers != null) || list[0];
+    if (!t) return;
+    if (!a) { toast('Sign in to Twitch to use this.'); return; }
+    if (current !== a) { current = a; chat = shield = null; }
+    if (t.scope === CHAT && a.can(CHAT)) chat = await a.chatSettings();
+    if (t.shield && a.can(t.scope)) shield = await a.shield();
+    if (current !== a) return;
+    const why = whyNot(t, a), c = chat || {};
+    if (why) { toast(t.name + ': ' + why + '.'); return; }
+    if (id === 'ad' && Number(opt)) { if (settings.confirmLive) await adBreak(a, Number(opt)); else await run(() => a.commercial(Number(opt)), 'Ad break started'); return; }
+    if (id === 'marker') { await run(() => a.marker(String(opt || '').slice(0, 140)), 'Marker added'); return; }
+    if (id === 'slow' && Number(opt) && !c.slow_mode) { await mode(a, 'Slow mode is on', { slow_mode: true, slow_mode_wait_time: Number(opt) }); return; }
+    await t.run(a, c);
+  }
+  MCH.mod = { update, close, settingsSection, runTile, direct, groups: GROUPS };
 })();

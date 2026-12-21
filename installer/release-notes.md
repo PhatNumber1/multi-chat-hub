@@ -7,6 +7,15 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.20.0:
+
+- **Profiles:** a menu at the top left with Default and Profile 1, 2 and 3. Each keeps its own layout, tabs, colors and sounds, and saves by itself. Your accounts stay the same in all of them.
+- **Move things:** press the four-way arrow, then drag any piece anywhere. It snaps into place, resizes by the lines between pieces, and stacks as tabs when you drop one on another, like docks in OBS.
+- **Your own tabs:** press + beside the tabs and fill it with buttons you name and color: any Twitch action, ads, clips, timers, OBS scenes, mute, messages and links.
+- **Clips:** a Clip button by the message box saves the last 15 seconds to 5 minutes from OBS, into the folder you pick. It can make a Twitch clip too. If Clips asks for it, close and open OBS once so OBS's Replay Buffer switches on.
+- **Buttons in each account's box:** Start while it is off, and End, Marker and Ad while it is live.
+- Fixed: the Activity filters were cut off in narrow docks. No scrollbars anywhere.
+
 New in 0.19.4:
 
 - **YouTube in Following:** everyone you subscribe to on YouTube who is live now shows in Live now and the watch list, with viewer counts. It needs your subscriptions to be public (YouTube > Settings > Privacy). It checks for free through the dock's helper on your PC and uses only a few units of your YouTube key's daily limit, at most every 5 minutes.

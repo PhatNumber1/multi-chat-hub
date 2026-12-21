@@ -32,7 +32,7 @@
   }
   const pill = el('div', { class: 'msgPill' }, pick);
   const form = el('form', {}, msgBox, fix, el('div', { class: 'msgRow' }, pill, coins, el('span', { id: 'raidSlot' }), el('span', { class: 'msgGap' }),
-    tool('shield', 'Moderator page', () => document.getElementById('mod').click(), 'extra'), tool('gear', 'Chat settings', () => openPanel('Show / hide'), 'extra'), go));
+    tool('shield', 'Moderator page', () => document.getElementById('mod').click(), 'extra'), tool('gear', 'Chat settings', () => openPanel('Show / hide'), 'extra'), el('button', { type: 'button', id: 'clipBtn', class: 'msgTool clipBtn', 'aria-label': 'Clip', hidden: true }, MCH.icon('clip'), el('span', {}, 'Clip')), go));
   const quote = el('div', { class: 'quote', hidden: true });
   let answering = null; // the message being replied to
   const sent = [];
@@ -234,7 +234,15 @@
     if (e.isComposing) return;
     if (e.key === 'ArrowUp' && (at >= 0 || !box.value) && at + 1 < sent.length) { e.preventDefault(); box.value = sent[++at]; } else if (e.key === 'ArrowDown' && at >= 0) { e.preventDefault(); box.value = --at >= 0 ? sent[at] : ''; } else if (e.key === 'Escape' && list.hidden) { if (answering) reply(null); else { box.value = ''; at = -1; } }
   });
-  MCH.send = { draw, reply, focus: () => box.focus(), mention: (n) => { box.value = (box.value.trim() ? box.value.trimEnd() + ' ' : '') + '@' + n + ' '; box.focus(); } };
+  // For a button of yours: sends one message to the chats the text bar sends to. Says where it went.
+  async function say(text) {
+    const to = chosen(), bad = [];
+    if (!to.length) throw new Error('sign in to Twitch to send messages');
+    for (const a of to) { try { await a.say(text.slice(0, 500)); } catch (e) { bad.push(label(a) + ': ' + e.message); } }
+    if (bad.length) throw new Error('not sent. ' + bad.join(' '));
+    return 'Sent to ' + to.map(label).join(', ') + '.';
+  }
+  MCH.send = { draw, reply, say, focus: () => box.focus(), mention: (n) => { box.value = (box.value.trim() ? box.value.trimEnd() + ' ' : '') + '@' + n + ' '; box.focus(); } };
   MCH.app.applyLook();
   setInterval(() => { draw(); drawCoins(); }, 1000);
   drawCoins();

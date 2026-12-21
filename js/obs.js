@@ -115,6 +115,11 @@
         case 'ToggleRecordPause': this.paused = !this.paused; return {};
         case 'StartReplayBuffer': return on('replay', true);
         case 'StopReplayBuffer': return on('replay', false);
+        case 'SaveReplayBuffer': setTimeout(() => this.onEvent({ eventType: 'ReplayBufferSaved', eventData: { savedReplayPath: 'C:\\Videos\\Clips\\Demo clip.mp4' } }), 300); return {};
+        case 'GetProfileParameter': return { parameterValue: data.parameterName === 'Mode' ? 'Advanced' : String(this.rb || 60) };
+        case 'SetProfileParameter': if (data.parameterName === 'RecRBTime') this.rb = Number(data.parameterValue); return {};
+        case 'GetSceneList': return { currentProgramSceneName: 'Gameplay', scenes: ['Just chatting', 'Be right back', 'Gameplay'].map((sceneName) => ({ sceneName })) };
+        case 'GetInputList': return { inputs: ['Mic', 'Webcam', 'Music'].map((inputName) => ({ inputName })) };
         case 'StartVirtualCam': return on('vcam', true);
         case 'StopVirtualCam': return on('vcam', false);
         case 'CallVendorRequest': {

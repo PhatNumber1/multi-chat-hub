@@ -125,7 +125,7 @@
   })();
   // Pulled out or beside chat, alerts already have a place of their own.
   const out = () => { try { return Date.now() - Number(localStorage.getItem('mch.activityOut') || 0) < 90000; } catch { return false; } };
-  const apart = () => document.body.classList.contains('split') || out();
+  const apart = () => ['split', 'actPiece'].some((c) => document.body.classList.contains(c)) || out();
   const hiddenKind = (e) => settings.actOff.includes(e.platform + '.' + e.kind);
 
   /* ---------- big alerts and sound ---------- */
@@ -385,7 +385,7 @@
       kn.length || pn.length ? el('button', { type: 'button', on: { click: () => { pick.plats.clear(); pick.kinds.clear(); pick.save(); draw(true); } } }, 'Show all') : ''));
     if (soundsOpen) kids.push(el('div', { class: 'actPop' }, el('h3', {}, 'Sounds', el('button', { type: 'button', class: 'actTool', 'aria-label': 'Close sounds', on: { click: () => { soundsOpen = false; draw(true); } } }, MCH.icon('x'))), ...soundPanel(() => draw(true))));
     const tools = el('span', { class: 'actTools' }, ...(settings.actTotals ? [] : pull), MCH.recap && !alone ? tool('line', 'Stream recaps', () => MCH.recap.open()) : '', MCH.raid && !alone ? tool('people', 'Raid history', () => MCH.raid.openHistory()) : '', tool('trash', 'Clear the feed', clearAll), tool(paused ? 'play' : 'pause', paused ? 'Show new alerts again' : 'Hold new alerts while you read', () => { paused = !paused; held = 0; draw(true); }, paused), tool('gear', 'Activity settings', () => openPanel('Activity look')));
-    const box = el('input', { type: 'search', class: 'actFind', placeholder: 'Find a name or message', value: find, 'aria-label': 'Find in activity', spellcheck: false });
+    const box = el('input', { type: 'search', class: 'actFind', placeholder: 'Find', title: 'Find a name or message', value: find, 'aria-label': 'Find a name or message in Activity', spellcheck: false });
     box.addEventListener('input', () => { find = box.value; draw(true); const f = view.querySelector('.actFind'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
     const ids = [...new Set(list.map((e) => e.acct))];
     const acctPick = el('select', { class: 'actAcct', 'aria-label': 'Which account' }, el('option', { value: '' }, 'All accounts'), ...ids.map((i) => el('option', { value: i, selected: acctOnly === i }, nameOf(list.find((x) => x.acct === i)))));
@@ -504,7 +504,7 @@
     return alone ? el('div', { class: 'actSettings' }, look, what, bigS, quick, sound, keepS) : [look, what, bigS, quick, sound, keepS];
   }
   list = read();
-  MCH.activity = { add, draw, reset, settingsSection, KINDS, sync, play, isBig, supporters, seen: () => draw(true) };
+  MCH.activity = { tone, add, draw, reset, settingsSection, KINDS, sync, play, isBig, supporters, seen: () => draw(true) };
   setInterval(() => { if (!view.hidden) draw(); }, 5000);
   // Slimmer top when short on room, with a little give so it does not flip back and forth.
   function snug() {

@@ -90,6 +90,7 @@
     place();
     const root = document.documentElement;
     document.body.style.zoom = settings.uiAuto ? '' : String(settings.uiZoom / 100);
+    if (moved()) { root.className = ''; fitKey = ''; return; } // js/arrange.js fits its own pieces
     if (!settings.uiAuto) { root.className = ''; fitKey = ''; return; }
     const key = [innerWidth, innerHeight, accounts.length, settings.boxLayout, settings.boxFit, document.body.classList.contains('statsMode'), $('today').hidden].join('|');
     if (!force && key === fitKey) return;
@@ -107,7 +108,7 @@
   addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => fit(true), 200); });
 
   function emit(event, data) {
-    if (event === 'message') { if (hidden(data)) return; queue(data); if (MCH.commands) MCH.commands.onMessage(data); }
+    if (event === 'message') { if (hidden(data)) return; queue(data); if (MCH.commands) MCH.commands.onMessage(data); if (MCH.clips) MCH.clips.onMessage(data); }
     else if (event === 'remove') remove(data);
     else if (event === 'status') { if (accounts.includes(data)) { renderTop(); MCH.accounts.changed(data); } }
     else if (event === 'badges') redrawBadges(data);
@@ -768,36 +769,64 @@
 
   // The panel shows Settings, or one of the account pages from accounts.js.
   let page = null;
-  function openPanel(sect) { if (MCH.mod) MCH.mod.close(); group = sect ? SECTION_GROUP[sect] || null : null; if (sect) openSections.add(sect); findText = ''; page = null; setTab('chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); }
+  function openPanel(sect) { if (MCH.mod) MCH.mod.close(); group = sect ? SECTION_GROUP[sect] || null : null; if (sect) openSections.add(sect); findText = ''; page = null; setTab('chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); if (sect && !group) return; if (sect) jumpTo(sect); }
   // t: the tab this page belongs to, if any
   function openPage(fn, t) { if (MCH.mod) MCH.mod.close(); page = fn; setTab(t || 'chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); }
-  function closePanel() { panel.hidden = true; page = null; if (MCH.watch) MCH.watch.close(); if (['stream', 'commands', 'live'].includes(tab)) setTab('chat'); }
+  function closePanel() { panel.hidden = true; page = null; if (MCH.watch) MCH.watch.close(); if (isPage(tab)) setTab('chat'); }
   const pageIs = (t) => !panel.hidden && !!page && tab === t;
   /* tabs: Chat and Activity share the chat area; the others are pages below the tabs */
-  const TABS = { chat: 'tabChat', activity: 'tabActivity', live: 'tabLive', stream: 'tabStream', commands: 'tabCommands', mod: 'mod' };
+  const TABS = { chat: 'tabChat', activity: 'tabActivity', clips: 'tabClips', live: 'tabLive', stream: 'tabStream', commands: 'tabCommands', mod: 'mod' };
+  // Tabs you made have a button of their own, made when needed.
+  const boardOf = (k) => settings.boards.find((b) => b.id === k);
+  const tabBtn = (k) => {
+    if (TABS[k]) return $(TABS[k]);
+    let b = $('tab-' + k);
+    if (!b) { b = el('button', { type: 'button', class: 'tab mine', id: 'tab-' + k, on: { click: () => MCH.boards.open(k) } }, MCH.icon('star'), el('span', {})); $('tabs').append(b); }
+    return b;
+  };
+  const isPage = (t) => !['chat', 'activity', 'mod'].includes(t);
+  const moved = () => !!MCH.layout && MCH.layout.on();
   let tab = 'chat';
   // The tab row as chosen in Settings: order, names, icons or words, top or bottom.
-  const TAB_INFO = { chat: 'Chat', activity: 'Activity', live: 'Live now', stream: 'Stream', commands: 'Commands', mod: 'Actions' };
+  const TAB_INFO = { chat: 'Chat', activity: 'Activity', clips: 'Clips', live: 'Live now', stream: 'Stream', commands: 'Commands', mod: 'Actions' };
   function arrangeTabs() {
     const T = settings.tabs, nav = $('tabs');
+    for (const b of nav.querySelectorAll('.tab.mine')) if (!boardOf(b.id.slice(4))) b.remove();
+    // A piece of its own on the main screen (Move things) needs no tab as well.
+    const own = moved() ? { activity: 'act', clips: 'clips' } : {};
     for (const k of T.order) {
-      const b = $(TABS[k]), name = T.names[k] || TAB_INFO[k];
+      const mine = !TABS[k] && boardOf(k);
+      if (!TABS[k] && !mine) continue;
+      const b = tabBtn(k), name = mine ? mine.name : T.names[k] || TAB_INFO[k];
       nav.append(b);
-      b.hidden = k !== 'chat' && (T.hide.includes(k) || (k === 'live' && !settings.watchOn));
+      b.hidden = k !== 'chat' && (T.hide.includes(k) || (k === 'live' && !settings.watchOn) || (k === 'clips' && !settings.clip.on) || (moved() && MCH.layout.has(own[k] || k)));
       b.querySelector('span').textContent = name;
       b.title = name;
       b.setAttribute('aria-label', name);
     }
+    nav.append($('tabPlus'));
     nav.className = 'tabs-' + T.style;
+    tightTabs();
     const bottom = T.where === 'bottom';
+    document.body.classList.toggle('tabsBottom', bottom && !moved());
+    if (tab !== 'chat' && (!TABS[tab] && !boardOf(tab) || tabBtn(tab).hidden)) setTab('chat');
+    if (moved()) return;
     if (bottom && nav.nextElementSibling !== $('send')) $('send').before(nav);
     if (!bottom && nav.previousElementSibling !== $('outputs')) $('outputs').after(nav);
-    document.body.classList.toggle('tabsBottom', bottom);
-    if (tab !== 'chat' && $(TABS[tab]).hidden) setTab('chat');
   }
+  // When the names do not all fit, only the tab you are on keeps its name; the others show their icon.
+  let tabsWide = 0;
+  function tightTabs() {
+    const nav = $('tabs');
+    tabsWide = nav.clientWidth;
+    nav.classList.remove('tight');
+    if (settings.tabs.style === 'icons' || !tabsWide) return;
+    if ([...nav.querySelectorAll('.tab:not([hidden]) span')].some((s) => s.offsetWidth && s.scrollWidth > s.clientWidth + 1)) nav.classList.add('tight');
+  }
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if ($('tabs').clientWidth !== tabsWide) requestAnimationFrame(tightTabs); }).observe($('tabs'));
   function setTab(t) {
     tab = t;
-    for (const [k, id] of Object.entries(TABS)) $(id).setAttribute('aria-pressed', String(k === t));
+    for (const b of $('tabs').querySelectorAll('.tab')) b.setAttribute('aria-pressed', String(b === tabBtn(t)));
     layout();
     if (MCH.activity) MCH.activity.seen();
     place();
@@ -811,14 +840,14 @@
     const wrap = $('chatWrap'), w = wrap.clientWidth, h = wrap.clientHeight, was = document.body.classList.contains('split'), wasSide = document.body.classList.contains('sideways');
     const side = settings.splitDir === 'side' ? true : settings.splitDir === 'stack' ? false : was ? (wasSide ? w >= 540 : w >= 580) : w >= 560;
     const fits = side ? h >= (was ? 110 : 130) : h >= (was ? 245 : 275);
-    const on = splitOn() && fits && tab !== 'activity';
+    const own = moved() && MCH.layout.has('act'), on = !moved() && splitOn() && fits && tab !== 'activity';
     document.body.classList.toggle('split', on);
-    document.body.classList.toggle('tab-activity', tab === 'activity' && !on);
+    document.body.classList.toggle('tab-activity', tab === 'activity' && !on && !own);
     document.body.classList.toggle('sideways', on && side);
     wrap.style.setProperty('--split', Math.min(75, Math.max(20, settings.splitSize)) + '%');
     $('splitBar').hidden = !on;
     $('splitBar').setAttribute('aria-orientation', side ? 'vertical' : 'horizontal');
-    $('activity').hidden = tab !== 'activity' && !on;
+    $('activity').hidden = tab !== 'activity' && !on && !own;
     placeSend();
   }
   // The text bar sits under chat. With Activity beside chat it goes under the chat side only,
@@ -826,8 +855,9 @@
   function placeSend() {
     const bar = $('send'), wrap = $('chatWrap'), col = $('chatCol'), up = settings.chatDir === 'top' && settings.sendSide;
     const side = document.body.classList.contains('sideways');
-    document.body.classList.toggle('sendTop', up);
     document.body.classList.toggle('sendSide', side);
+    if (moved()) return;
+    document.body.classList.toggle('sendTop', up);
     if (side) {
       if (up ? col.firstElementChild !== bar : col.lastElementChild !== bar) { if (up) col.prepend(bar); else col.append(bar); }
     } else if (up ? bar.nextElementSibling !== wrap : wrap.nextElementSibling !== bar) { if (up) wrap.before(bar); else wrap.after(bar); }
@@ -860,6 +890,7 @@
   function setSplit(on) {
     settings.split = on;
     MCH.saveSettings();
+    if (moved()) { MCH.layout.piece('act', on); if (following) toBottom(); return; }
     setTab(on || tab !== 'activity' ? 'chat' : tab);
     if (on && !document.body.classList.contains('split')) toast('Make the dock bigger to see both at once.');
     if (following) toBottom();
@@ -884,11 +915,20 @@
   // Tab pages start under the tabs when there is room, so the tabs stay in reach.
   function place() {
     // In the dock's own units: with a size picked in Settings the whole dock is zoomed, and a screen position would be zoomed twice.
+    if (moved()) {
+      const h = $('modPage').hidden && !isPage(tab) ? null : MCH.layout.pageHost();
+      for (const [n, want] of [[panel, isPage(tab)], [$('modPage'), true]]) {
+        const home = want && h ? h : document.body;
+        if (n.parentNode !== home) home.append(n);
+        n.style.top = want && !h ? $('lay').offsetTop + 'px' : '';
+      }
+      return;
+    }
     const t = $('tabs'), zoom = parseFloat(document.body.style.zoom) || 1, b = t.offsetTop + t.offsetHeight, room = innerHeight / zoom - b > 280 && !settings.clean ? b : 0;
-    panel.style.top = ['stream', 'commands', 'live'].includes(tab) ? room + 'px' : '';
+    panel.style.top = isPage(tab) ? room + 'px' : '';
     $('modPage').style.top = room + 'px';
   }
-  for (const t of ['chat', 'activity']) $(TABS[t]).addEventListener('click', () => { closePanel(); if (MCH.mod) MCH.mod.close(); if (MCH.card) MCH.card.close(); setTab(t); });
+  for (const t of ['chat', 'activity']) $(TABS[t]).addEventListener('click', () => { closePanel(); if (MCH.mod) MCH.mod.close(); if (MCH.card) MCH.card.close(); setTab(t); if (moved()) MCH.layout.show(t === 'activity' ? 'act' : t); });
   $('addAcct').addEventListener('click', () => MCH.accounts.add());
   $('tabStream').addEventListener('click', () => MCH.stream.open());
   $('tabCommands').addEventListener('click', () => MCH.commands.open());
@@ -920,7 +960,7 @@
   ];
   // How the Settings home groups the pages.
   const SHELVES = [['Your accounts', ['accounts']], ['How it looks', ['layout', 'look']], ['Chat', ['chat', 'history']], ['While you stream', ['alerts', 'numbers', 'live', 'mod']], ['', ['about']]];
-  const SECTION_GROUP = { 'Live now': 'layout', 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', 'Gift alerts': 'alerts', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Size and layout': 'look', 'Moderation options': 'mod', 'More': 'about' };
+  const SECTION_GROUP = { Profiles: 'layout', 'Move things': 'layout', 'My tabs': 'layout', Clips: 'live', 'Account buttons': 'live', 'Live now': 'layout', 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', 'Gift alerts': 'alerts', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Size and layout': 'look', 'Moderation options': 'mod', 'More': 'about' };
   function wordFilterSection() {
     const box = el('textarea', { rows: 4, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from every account' }, settings.filterWords);
     box.addEventListener('change', () => { settings.filterWords = box.value; MCH.saveSettings(); renderPanel(); });
@@ -934,19 +974,21 @@
   function tabsSection() {
     const T = settings.tabs, save = () => { MCH.saveSettings(); arrangeTabs(); renderPanel(); };
     const move = (k, d) => { const o = T.order, i = o.indexOf(k), j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; save(); };
-    const icons = { chat: 'chat', activity: 'bell', stream: 'pencil', commands: 'bang', mod: 'shield' };
+    const icons = { chat: 'chat', activity: 'bell', clips: 'clip', live: 'stream', stream: 'pencil', commands: 'bang', mod: 'shield' };
     const rows = T.order.map((k, i) => {
-      const on = el('input', { type: 'checkbox', checked: k === 'chat' || (k === 'mod' ? settings.show.mod !== false && !T.hide.includes(k) : !T.hide.includes(k)), disabled: k === 'chat', 'aria-label': 'Show the ' + TAB_INFO[k] + ' tab' });
+      const mine = !TABS[k] && boardOf(k), title = mine ? mine.name : TAB_INFO[k];
+      if (!title) return '';
+      const on = el('input', { type: 'checkbox', checked: k === 'chat' || (k === 'mod' ? settings.show.mod !== false && !T.hide.includes(k) : !T.hide.includes(k)), disabled: k === 'chat', 'aria-label': 'Show the ' + title + ' tab' });
       on.addEventListener('change', () => { T.hide = T.hide.filter((x) => x !== k).concat(on.checked ? [] : [k]); if (k === 'mod') settings.show.mod = on.checked; save(); applyLook(); });
-      const name = el('input', { type: 'text', value: T.names[k] || '', placeholder: TAB_INFO[k], maxLength: 16, spellcheck: false, 'aria-label': 'Name for the ' + TAB_INFO[k] + ' tab' });
-      name.addEventListener('change', () => { if (name.value.trim()) T.names[k] = name.value.trim().slice(0, 16); else delete T.names[k]; save(); });
-      const arrow = (d, icon, t) => el('button', { type: 'button', class: 'icon', title: t, 'aria-label': t + ': ' + TAB_INFO[k], disabled: d < 0 ? i === 0 : i === T.order.length - 1, on: { click: () => move(k, d) } }, MCH.icon(icon));
-      return el('div', { class: 'tabRow' + (on.checked ? '' : ' off') }, on, MCH.icon(icons[k]), name, arrow(-1, 'up', 'Move left'), arrow(1, 'down', 'Move right'));
+      const name = el('input', { type: 'text', value: mine ? title : T.names[k] || '', placeholder: title, maxLength: mine ? 24 : 16, spellcheck: false, 'aria-label': 'Name for the ' + title + ' tab' });
+      name.addEventListener('change', () => { if (mine) mine.name = name.value.trim().slice(0, 24) || mine.name; else if (name.value.trim()) T.names[k] = name.value.trim().slice(0, 16); else delete T.names[k]; save(); });
+      const arrow = (d, icon, t) => el('button', { type: 'button', class: 'icon', title: t, 'aria-label': t + ': ' + title, disabled: d < 0 ? i === 0 : i === T.order.length - 1, on: { click: () => move(k, d) } }, MCH.icon(icon));
+      return el('div', { class: 'tabRow' + (on.checked ? '' : ' off') }, on, MCH.icon(icons[k] || 'star'), name, arrow(-1, 'up', 'Move left'), arrow(1, 'down', 'Move right'));
     });
     const pick = (key, label, opts) => { const s = el('select', { 'aria-label': label }, ...Object.entries(opts).map(([v, t]) => el('option', { value: v, selected: T[key] === v }, t))); s.addEventListener('change', () => { T[key] = s.value; save(); }); return el('label', { class: 'pickRow' }, el('span', {}, label), s); };
     return section('Tabs', el('p', { class: 'dim' }, 'Tick the tabs to show, rename them, and use the arrows to change the order. Chat is always there.'), ...rows,
       pick('style', 'Show', { both: 'Icons and names', icons: 'Icons only', text: 'Names only' }), pick('where', 'Tab row', { top: 'Under the top', bottom: 'Above the text bar' }), pick('start', 'Open on', { chat: 'Chat', activity: 'Activity' }),
-      el('div', { class: 'row left' }, btn('Reset tabs', () => { settings.tabs = MCH.look.copy(MCH.look.defaults.tabs); settings.show.mod = true; save(); applyLook(); })));
+      el('div', { class: 'row left' }, btn('Reset tabs', () => { settings.tabs = MCH.look.copy(MCH.look.defaults.tabs); settings.tabs.order.push(...settings.boards.map((b) => b.id)); settings.show.mod = true; save(); applyLook(); })));
   }
   // Ads: run one now at the length you pick, see when the next automatic one comes, and snooze it.
   // Twitch's own ad schedule (minutes per hour) can only be changed in its Creator Dashboard.
@@ -1008,7 +1050,10 @@
     const out = [];
     const put = (g, node) => { if (node) out.push([g, node]); };
     put('accounts', el('div', { class: 'sectPlain', 'data-title': 'Accounts' }, ...MCH.accounts.list()));
+    if (MCH.profiles) put('layout', MCH.profiles.settingsSection());
+    if (MCH.layout) put('layout', MCH.layout.settingsSection());
     if (MCH.boxes) put('layout', MCH.boxes.layoutSection());
+    if (MCH.boards) put('layout', MCH.boards.settingsSection());
     put('layout', tabsSection());
     if (MCH.watch) put('layout', MCH.watch.settingsSection());
     for (const s of lookSections()) put(SECTION_GROUP[s.dataset.title] || 'look', s);
@@ -1036,6 +1081,7 @@
     if (MCH.raid) for (const n of [].concat(MCH.raid.settingsSection())) put(SECTION_GROUP[n.dataset.title] || 'live', n);
     if (MCH.boxes) put('numbers', MCH.boxes.numbersSection());
     if (MCH.live) put('live', MCH.live.settingsSection());
+    if (MCH.clips) put('live', MCH.clips.settingsSection());
     if (MCH.live) put('live', MCH.live.endSection(accounts));
     put('live', adsSection());
     put('live', section('More Go Live options', check('Show a button for every output under Go Live', 'liveChips', () => MCH.live.draw(true))));
@@ -1054,8 +1100,11 @@
     panel.scrollTop = 0;
     renderPanel();
     if (!title) return;
+    jumpTo(title);
+  }
+  function jumpTo(title) {
     const d = [...panel.querySelectorAll('[data-title]')].find((n) => n.dataset.title === title);
-    if (d) { if (d.tagName === 'DETAILS') d.open = true; d.scrollIntoView({ block: 'start' }); }
+    if (d) { if (d.tagName === 'DETAILS') d.open = true; panel.scrollTop = Math.max(0, d.offsetTop - 8); }
   }
   const groupOf = (id) => GROUPS.find((x) => x[0] === id);
   function settingsHome() {
@@ -1147,6 +1196,7 @@
     $('live').hidden = !vis.live;
     for (const k of ['today', 'raid', 'send']) $(k).dataset.off = vis[k] ? '' : '1';
     document.body.classList.toggle('newestTop', settings.chatDir === 'top');
+    if (MCH.layout) MCH.layout.apply();
     placeSend();
     if (MCH.raid) { MCH.raid.draw(); MCH.raid.drawToday(); }
     layout();
@@ -1154,6 +1204,9 @@
     arrangeTabs();
     if (MCH.send) MCH.send.draw();
     if (MCH.pins) MCH.pins.draw();
+    if (MCH.profiles) MCH.profiles.draw();
+    if (MCH.boards) MCH.boards.draw();
+    if (MCH.clips) MCH.clips.draw();
     if (MCH.boxes) MCH.boxes.draw(true);
     if (MCH.live) MCH.live.draw(true);
     renderTop();
@@ -1281,5 +1334,7 @@
 
   arrangeTabs();
   setTab(settings.tabs.start);
-  MCH.app = { pageIs, sample, form, arrangeTabs, tiktokMod, TT_PRODUCER, filterOf, setSplit, words, badges, canPin, accounts, ask, toast, form, act, openPanel, openPage, closePanel, renderPanel, renderTop, head, logo, section, openSections, color, backRow, setTab, event, status, boot, add, drop, emit, cfgOf, label, boxes, setClean, punish, customTimeout, history: () => log, searchFor, applyShown, applyLook };
+  // Moving or refitting chat never loses your place at the newest message.
+  const stick = (fn) => { const was = following; fn(); if (was) { following = true; toBottom(); showJump(); } };
+  MCH.app = { stick, place, relayout: () => { layout(); arrangeTabs(); fit(true); }, pageIs, sample, form, arrangeTabs, tiktokMod, TT_PRODUCER, filterOf, setSplit, words, badges, canPin, accounts, ask, toast, form, act, openPanel, openPage, closePanel, renderPanel, renderTop, head, logo, section, openSections, color, backRow, setTab, event, status, boot, add, drop, emit, cfgOf, label, boxes, setClean, punish, customTimeout, history: () => log, searchFor, applyShown, applyLook };
 })();

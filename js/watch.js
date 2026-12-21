@@ -113,7 +113,9 @@
   }
 
   /* ---------- checking ---------- */
-  const wanted = () => !document.hidden && settings.watchOn && (tabOpen || settings.watchStrip !== 'off');
+  // With Move things the list can be a piece of its own instead of a side of chat.
+  const piece = () => !!MCH.layout && MCH.layout.on() && MCH.layout.has('watch');
+  const wanted = () => !document.hidden && settings.watchOn && (tabOpen || settings.watchStrip !== 'off' || piece());
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(tick, ms); }
   function tick() { if (wanted()) check(); schedule(settings.watchEvery * 60000); }
   // Demo chat shows made-up streams, so the tab and the watch list can be tried.
@@ -421,23 +423,23 @@
   const SPOTS = { right: 'Right of chat', left: 'Left of chat', top: 'Above chat', bottom: 'Below chat' };
   const AV = { small: 28, medium: 36, large: 48 };
   function drawStrip() {
-    const on = settings.watchOn && settings.watchStrip !== 'off' && !document.body.classList.contains('activityOnly');
+    const own = piece(), on = settings.watchOn && (own || settings.watchStrip !== 'off') && !document.body.classList.contains('activityOnly');
     const l = on ? shown() : [];
-    const showIt = on && (l.length > 0 || settings.watchEmpty);
+    const showIt = on && (own || l.length > 0 || settings.watchEmpty);
     const spot = settings.watchStrip, flat = spot === 'top' || spot === 'bottom';
-    document.body.classList.toggle('watching', showIt);
-    document.body.classList.toggle('watchFlat', showIt && flat);
-    strip.className = 'at-' + spot + (settings.watchWide ? ' wide' : '') + (settings.watchCounts ? '' : ' noCounts');
+    document.body.classList.toggle('watching', showIt && !own);
+    document.body.classList.toggle('watchFlat', showIt && flat && !own);
+    strip.className = (own ? 'at-piece' : 'at-' + spot) + (settings.watchWide || own ? ' wide' : '') + (settings.watchCounts ? '' : ' noCounts');
     strip.style.setProperty('--ws', AV[settings.watchSize] + 'px');
     if (!showIt) { strip.replaceChildren(); flyKey = null; return; }
     const btn = (icon, label, fn, extra) => el('button', Object.assign({ type: 'button', title: label, 'aria-label': label, on: { click: fn } }, extra || {}), icon);
     const grip = btn('⠿', 'Drag to move the watch list', () => toast('Hold and drag ⠿ to a side of chat.'), { class: 'wsGrip' });
     grip.addEventListener('pointerdown', dragStart);
     const wide = btn(settings.watchWide ? '⇥' : '⇔', settings.watchWide ? 'Hide names' : 'Show names', () => { settings.watchWide = !settings.watchWide; MCH.saveSettings(); drawStrip(); });
-    const hide = btn('✕', 'Hide the watch list', () => { settings.watchStrip = 'off'; MCH.saveSettings(); drawStrip(); toast('Watch list hidden. Turn it back on in Live now or in Settings > Layout and tabs > Live now.'); });
+    const hide = btn('✕', 'Hide the watch list', () => { if (own) { MCH.layout.hide('watch'); return; } settings.watchStrip = 'off'; MCH.saveSettings(); drawStrip(); toast('Watch list hidden. Turn it back on in Live now or in Settings > Layout and tabs > Live now.'); });
     const fly = flyKey && l.find((s) => s.key === flyKey);
     strip.replaceChildren(
-      el('div', { class: 'wsHead' }, el('button', { type: 'button', class: 'wsTitle', title: 'Open Live now', on: { click: openTab } }, el('i', { class: 'wsDot' }), 'LIVE ', el('b', {}, String(l.length))), el('span', { class: 'wsBtns' }, grip, wide, hide)),
+      el('div', { class: 'wsHead' }, el('button', { type: 'button', class: 'wsTitle', title: 'Open Live now', on: { click: openTab } }, el('i', { class: 'wsDot' }), 'LIVE ', el('b', {}, String(l.length))), el('span', { class: 'wsBtns' }, own ? '' : grip, own ? '' : wide, hide)),
       el('div', { class: 'wsList' }, ...(l.length ? l.map((s) => el('button', { type: 'button', class: 'wsItem' + (s.key === flyKey ? ' on' : '') + (s.fresh ? ' fresh' : ''), title: s.name + ' · ' + (s.viewers == null ? 'live' : s.viewers.toLocaleString() + ' viewers'), on: { click: () => { flyKey = flyKey === s.key ? null : s.key; drawStrip(); } } },
         el('span', { class: 'wsRing' }, face(s), mark(s.p)), el('span', { class: 'wsVc' }, short(s.viewers) || 'live'),
         el('span', { class: 'wsName' }, el('b', {}, s.name), viewers(s, true)))) : [el('p', { class: 'wsNone' }, 'Nobody live')])),

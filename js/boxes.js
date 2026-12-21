@@ -196,7 +196,30 @@
     }
     return el('button', { type: 'button', class: 'endBtn', title: 'End ' + name + ' in OBS', 'aria-label': 'End the stream on ' + label(a), on: { click: (e) => { if (settings.confirmLive) { stop(e); sure.add(a.id); draw(true); } else go(e); } } }, el('i', { class: 'endSq', 'aria-hidden': 'true' }), 'End');
   }
-  const endKey = (a) => { const o = endOut(a); return o ? [o.id, o.active, sure.has(a.id)] : 0; };
+  const endKey = (a) => { const o = endOut(a), s = startOut(a); return [o ? [o.id, o.active] : 0, s ? [s.id, MCH.live.working(s.id)] : 0, sure.has(a.id), settings.quick]; };
+  // Start, on an account that is offline. Only when it is sure which OBS stream is this account's.
+  const startOut = (a) => { const o = settings.quick.start && !isLive(a) && MCH.live && MCH.live.startFor ? MCH.live.startFor(a) : null; return o && !o.active && !o.off ? o : null; };
+  function quick(a) {
+    const kids = [], stop = (e) => e.stopPropagation(), s = startOut(a);
+    const btn = (icon, text, title, fn, cls) => el('button', { type: 'button', class: 'qBtn ' + (cls || ''), title, 'aria-label': title, on: { click: (e) => { stop(e); fn(); } } }, MCH.icon(icon), el('span', {}, text));
+    if (a.platform === 'twitch' && isLive(a) && (a.user || a.demo)) {
+      if (settings.quick.marker) kids.push(btn('flag', 'Marker', 'Add a marker on ' + label(a), () => MCH.mod.direct('marker', a.id, '')));
+      if (settings.quick.ad) kids.push(btn('ad', 'Ad', 'Run ads on ' + label(a), () => MCH.mod.direct('ad', a.id, String(settings.adLength))));
+    }
+    if (s) {
+      const name = MCH.live.label(s), work = MCH.live.working(s.id);
+      const go = async () => { sure.delete(a.id); MCH.live.set(s.id, true); draw(true); };
+      if (work) kids.push(el('span', { class: 'endSure go' }, work));
+      else if (sure.has(a.id)) {
+        kids.push(el('span', { class: 'endSure go', on: { click: stop } }, el('span', { title: 'Starts ' + name + ' in OBS' }, 'Go live?'),
+          el('button', { type: 'button', class: 'endBtn goBtn', 'aria-label': 'Yes, start ' + name, on: { click: (e) => { stop(e); go(); } } }, 'Yes'),
+          el('button', { type: 'button', class: 'endNo', 'aria-label': 'No, stay offline', on: { click: (e) => { stop(e); sure.delete(a.id); draw(true); } } }, 'No')));
+      } else kids.push(btn('play', 'Start', 'Start ' + name + ' in OBS', () => { if (settings.confirmLive) { sure.add(a.id); draw(true); } else go(); }, 'goBtn'));
+    }
+    const end = isLive(a) ? endBtn(a) : '';
+    if (end) kids.push(end);
+    return kids.length ? el('span', { class: 'bxQuick' }, ...kids) : '';
+  }
   const tag = (a) => (a.link ? '' : a.off ? el('span', { class: 'bxTag off' }, 'OFF') : isLive(a) ? el('span', { class: 'bxTag' }, 'LIVE') : el('span', { class: 'bxTag off' }, 'OFFLINE'));
   const nameBtn = (a, ...more) => el('button', { type: 'button', class: 'statMain', title: label(a) + ': ' + a.note + '. Click for its settings', on: { click: () => MCH.accounts.open(a.id) } }, logo(a.platform), el('span', { class: 'acctName' }, label(a)), el('span', { class: 'dot ' + a.status }), tag(a), ...more);
   const viewers = (a, word) => (a.link || cfgOf(a).viewers === false ? '' : el('b', { class: 'bxView' + (isLive(a) ? '' : ' none') }, ...(isLive(a) ? [MCH.icon('eye'), ' ' + a.viewers.toLocaleString()] : [a.off ? 'off' : 'not live']), isLive(a) && word ? el('small', {}, ' watching') : ''));
@@ -223,17 +246,17 @@
   };
   function boxes(t, accts) {
     const o = el('div', { class: 'bxAll' }, head(t), el('div', { class: 'bxTiles' }, ...TOTALS.map(([k, i, w]) => tile(i, t[k], w))));
-    const cards = accts.map((a) => {
-      const c = el('div', { class: 'acct stat bxCard' + (a.off || cfgOf(a).chat === false ? ' quiet' : '') + (isLive(a) ? '' : ' offline'), style: '--c:' + (COLOR[a.platform] || '#7b7d89') },
-        el('div', { class: 'bxCardHead' }, nameBtn(a, viewers(a, !wide())), endBtn(a), chatBtn(a)));
-      const ks = keysFor(a);
-      if (ks.length) c.append(el('div', { class: 'bxGrid' }, ...ks.map((k) => stat(a, k))));
-      c.append(tikFoot(a));
-      return c;
-    });
-    const wrap = el('div', { class: 'bxCards' }, ...cards);
+    const wrap = el('div', { class: 'bxCards' }, ...accts.map(card));
     fit.disconnect(); fit.observe(wrap);
     return [[o], [wrap]];
+  }
+  function card(a) {
+    const c = el('div', { class: 'acct stat bxCard' + (a.off || cfgOf(a).chat === false ? ' quiet' : '') + (isLive(a) ? '' : ' offline'), style: '--c:' + (COLOR[a.platform] || '#7b7d89') },
+      el('div', { class: 'bxCardHead' }, nameBtn(a, viewers(a, !wide() && !(MCH.layout && MCH.layout.on()))), quick(a), chatBtn(a)));
+    const ks = keysFor(a);
+    if (ks.length) c.append(el('div', { class: 'bxGrid' }, ...ks.map((k) => stat(a, k))));
+    c.append(tikFoot(a));
+    return c;
   }
   function scoreboard(t, accts) {
     const o = el('div', { class: 'sbHero' }, el('div', { class: 'sbBig', title: 'Watching now on every account' }, MCH.icon('eye'), el('b', {}, short(t.watching)), el('small', {}, t.since ? 'watching · ' + clock(Date.now() - t.since) : 'watching now')),
@@ -243,7 +266,7 @@
       const ks = keysFor(a), fk = a.platform === 'youtube' ? 'subscribers' : 'followers', xk = extra[a.platform];
       const cell = (k) => (k && PLATFORM[a.platform] && !a.link ? (() => { const v = value(a, k); return el('td', { title: STAT[k] ? STAT[k][2] : '' }, el('b', { class: v == null ? 'none' : '' }, short(v))); })() : el('td', {}, ''));
       const tr = el('tr', { class: 'acct' + (isLive(a) ? '' : ' offline') + (a.off || cfgOf(a).chat === false ? ' quiet' : ''), style: '--c:' + (COLOR[a.platform] || '#7b7d89') },
-        el('td', { class: 'sbName' }, nameBtn(a), endBtn(a), chatBtn(a)), el('td', {}, a.link ? '' : isLive(a) ? el('b', {}, a.viewers.toLocaleString()) : el('span', { class: 'bxTag off' }, 'OFF')),
+        el('td', { class: 'sbName' }, nameBtn(a), quick(a), chatBtn(a)), el('td', {}, a.link ? '' : isLive(a) ? el('b', {}, a.viewers.toLocaleString()) : el('span', { class: 'bxTag off' }, 'OFF')),
         cell(fk), cell(a.platform === 'youtube' ? 'members' : 'newFollowers'),
         el('td', { class: 'sbExtra' }, ...(xk && ks.includes(xk) && isLive(a) ? [el('b', {}, short(value(a, xk))), ' ' + STAT[xk][1]] : !isLive(a) && a.platform === 'tiktok' ? [el('b', {}, short(value(a, 'videoLikes'))), ' video likes'] : [])));
       return tr;
@@ -265,7 +288,7 @@
     if (a) {
       const s = started(a), ks = keysFor(a);
       kids.push(el('div', { class: 'swPanel stat', style: '--c:' + (COLOR[a.platform] || '#7b7d89') },
-        el('div', { class: 'bxCardHead' }, nameBtn(a, s ? el('small', { class: 'swTime' }, clock(Date.now() - s)) : ''), endBtn(a), chatBtn(a)),
+        el('div', { class: 'bxCardHead' }, nameBtn(a, s ? el('small', { class: 'swTime' }, clock(Date.now() - s)) : ''), quick(a), chatBtn(a)),
         el('div', { class: 'swTiles' }, ...ks.map((k) => tile(STAT[k][0], value(a, k), STAT[k][1], STAT[k][2]))), tikFoot(a)));
     }
     return [[o], kids];
@@ -284,7 +307,7 @@
       const toggle = el('button', { type: 'button', class: 'rwOpen', title: open ? 'Show less' : 'Show its numbers', 'aria-label': (open ? 'Fold ' : 'Open ') + label(a), on: { click: () => { settings.boxOpen = settings.boxOpen.filter((x) => x !== a.id).concat(open ? [] : [a.id]); MCH.saveSettings(); draw(true); } } }, MCH.icon(open ? 'up' : 'down'));
       toggle.setAttribute('aria-expanded', String(open));
       const r = el('div', { class: 'acct stat rwRow' + (open ? ' open' : '') + (isLive(a) ? '' : ' offline') + (a.off || cfgOf(a).chat === false ? ' quiet' : ''), style: '--c:' + (COLOR[a.platform] || '#7b7d89') },
-        el('div', { class: 'bxCardHead' }, nameBtn(a, el('span', { class: 'rwQuick' }, viewers(a), fv != null ? el('span', { title: STAT[fk][2] }, MCH.icon('people'), ' ' + short(fv)) : '')), endBtn(a), chatBtn(a), ks.length ? toggle : ''));
+        el('div', { class: 'bxCardHead' }, nameBtn(a, el('span', { class: 'rwQuick' }, viewers(a), fv != null ? el('span', { title: STAT[fk][2] }, MCH.icon('people'), ' ' + short(fv)) : '')), quick(a), chatBtn(a), ks.length ? toggle : ''));
       if (open && ks.length) r.append(el('div', { class: 'bxGrid three' }, ...ks.map((k) => stat(a, k))), tikFoot(a));
       return r;
     });
@@ -296,21 +319,24 @@
 
   let last = '';
   function draw(force) {
-    const accts = real(), t = totals();
+    if (MCH.layout) MCH.layout.apply();
+    // With Move things an account can have a piece of its own, away from the others.
+    const accts = real(), t = totals(), moved = !!MCH.layout && MCH.layout.on(), apart = moved ? accts.filter((a) => MCH.layout.has('a:' + a.id)) : [];
     for (const a of accounts) if (a.platform === 'twitch') pollTwitch(a);
     const kind = BUILD[settings.boxLayout] ? settings.boxLayout : 'boxes';
-    const key = JSON.stringify([kind, wide(), settings.boxHide, settings.boxPick, settings.boxOpen, Math.floor(Date.now() / 60000), t, accts.map((a) => [a.id, label(a), a.status, a.note, a.viewers, a.off, a.link, cfgOf(a), keysFor(a).map((k) => value(a, k)), a.live && a.live.top, endKey(a)]), settings.endButtons, settings.confirmLive]);
+    const key = JSON.stringify([kind, apart.map((a) => a.id), wide(), settings.boxHide, settings.boxPick, settings.boxOpen, Math.floor(Date.now() / 60000), t, accts.map((a) => [a.id, label(a), a.status, a.note, a.viewers, a.off, a.link, cfgOf(a), keysFor(a).map((k) => value(a, k)), a.live && a.live.top, endKey(a)]), settings.endButtons, settings.confirmLive]);
     if (key === last && !force) return;
     last = key;
-    const f = document.activeElement && $('top').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') || document.activeElement.title : null;
-    const [top, below] = BUILD[kind](t, accts);
+    const area = moved ? $('lay') : $('top'), f = document.activeElement && area.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') || document.activeElement.title : null;
+    const [top, below] = BUILD[kind](t, accts.filter((a) => !apart.includes(a)));
+    for (const a of apart) MCH.layout.host('a:' + a.id).replaceChildren(card(a));
     all.replaceChildren(...top);
     all.className = 'lay-' + kind;
     all.hidden = !accts.length;
     list.replaceChildren(...below);
     list.className = 'lay-' + kind;
     document.body.dataset.layout = kind;
-    if (f) { const b = [...$('top').querySelectorAll('button')].find((n) => (n.getAttribute('aria-label') || n.title) === f); if (b) b.focus(); }
+    if (f) { const b = [...area.querySelectorAll('button')].find((n) => (n.getAttribute('aria-label') || n.title) === f); if (b) b.focus(); }
     MCH.app.status();
   }
 
