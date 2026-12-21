@@ -1455,7 +1455,7 @@ body.watching #watch.at-bottom { border-bottom: 0; border-top: 1px solid var(--l
 .barLeft > :not(#profBtn) { flex: none; }
 @media (max-width: 520px) { #profBtn { max-width: 104px; padding: 3px 7px; } #profBtn .ico { display: none; } }
 @media (max-width: 400px) { #profBtn { max-width: 64px; } .barLeft { gap: 5px; } }
-.clean #profBtn, .clean #moveBtn { display: none; }
+.clean #profBtn { display: none; }
 #profMenu { position: absolute; z-index: 12; width: 270px; max-width: calc(100% - 8px); max-height: 80%; overflow-y: auto; padding: 6px; border: 1px solid var(--line2); border-radius: 11px; box-shadow: 0 14px 34px #000a; }
 .pfRow { display: flex; align-items: center; border-radius: 8px; }
 .pfRow.on, .pfRow:hover { background: var(--sel); }
@@ -1571,12 +1571,13 @@ button.goBtn:hover:not(:disabled) { background: #27924f; }
 
 /* ---------- Move things: every part a piece ---------- */
 #park { display: none !important; }
-#lay, #layBar { flex: none; }
-#lay[hidden], #layBar[hidden] { display: none; }
+#lay { flex: none; }
+#lay[hidden] { display: none; }
 body.moved #lay { position: relative; flex: 1 1 0; min-height: 0; display: flex; padding: 5px 6px 6px; overflow: hidden; }
 body.moved #top { padding-bottom: 4px; }
 .n { display: flex; gap: 6px; flex: 1 1 0; min-width: 0; min-height: auto; }
 .n.col { flex-direction: column; }
+.n.row { margin: 0; align-items: stretch; flex-wrap: nowrap; justify-content: flex-start; }
 .n.fix { flex: 0 0 auto; }
 .pane { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 9px; }
 .pane:not(.flat) { min-height: 110px; }
@@ -1612,33 +1613,31 @@ body.moved #top { padding-bottom: 4px; }
 .in > #watch { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; --ws: 34px; }
 .in > #watch.wide .wsHead { flex-direction: row; align-items: center; justify-content: space-between; }
 .in > #watch .wsItem { width: auto; }
+.in > #watch .wsHead { flex-wrap: wrap; }
 .in > #watch .wsFly { left: 8px; right: auto; top: 34px; }
 .stk { flex: none; display: flex; flex-wrap: wrap; gap: 3px; padding: 4px 2px 0; }
 .stk button { max-width: 100%; padding: 3px 11px; border: 0; border-radius: 6px; background: var(--box); color: var(--text2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stk button.on { background: var(--purple); color: var(--on-accent); font-weight: 600; }
-.n > .div { display: none; }
-#layBar { position: relative; z-index: 11; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 4px 6px 0; padding: 6px 8px; border-radius: 9px; background: var(--sel); }
-#layBar > button { padding: 4px 11px; font-size: 13px; }
-#layTip { flex: 1 1 190px; height: 36px; display: flex; align-items: center; overflow: hidden; font-size: 13px; line-height: 1.3; }
-#layAdd { position: absolute; right: 8px; top: calc(100% + 4px); width: 230px; max-width: calc(100% - 16px); padding: 5px; border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 14px 34px #000a; }
-#layAdd button { display: block; width: 100%; padding: 5px 9px; border: 0; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#layAdd button:hover { background: var(--sel); }
-body.moving #moveBtn { background: var(--purple); color: var(--on-accent); }
-body.moving .pane { padding-top: 25px; border: 1px dashed var(--purple-hover); user-select: none; }
-body.moving .in { pointer-events: none; opacity: .78; }
-.grip { position: absolute; inset: 0 0 auto 0; z-index: 2; height: 25px; display: flex; align-items: center; gap: 5px; padding: 0 3px 0 8px; background: var(--sel); color: var(--hi); font-size: 12.5px; font-weight: 600; cursor: grab; touch-action: none; }
-.grip span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.grip button { flex: none; padding: 0 7px; border: 0; background: none; color: var(--text2); }
-body.moving .stk button { cursor: grab; touch-action: none; outline: 1px dashed var(--purple-hover); outline-offset: -1px; }
-body.moving .n > .div { display: block; flex: none; z-index: 5; width: 6px; margin: 0 -6px; border-radius: 4px; background: var(--line2); cursor: col-resize; touch-action: none; }
-body.moving .n.col > .div { width: auto; height: 6px; margin: -6px 0; cursor: row-resize; }
-body.moving .n > .div:hover { background: var(--purple-hover); }
+.n > .div { flex: none; z-index: 5; width: 6px; margin: 0 -6px; border-radius: 4px; cursor: col-resize; touch-action: none; }
+.n.col > .div { width: auto; height: 6px; margin: -6px 0; cursor: row-resize; }
+.n > .div:hover { background: var(--purple-hover); }
+.layLock .n > .div { display: none; }
+#layGrip { position: fixed; z-index: 12; width: 40px; height: 14px; padding: 0; border: 0; border-radius: 7px; background: var(--purple); color: var(--on-accent); font-size: 10px; line-height: 14px; letter-spacing: 1px; cursor: grab; touch-action: none; opacity: .9; }
+#layGrip[hidden] { display: none; }
+#layGrip:hover { opacity: 1; background: var(--purple-hover); }
+#layMenu { position: fixed; z-index: 42; width: 230px; max-width: calc(100vw - 8px); max-height: calc(100vh - 8px); overflow-y: auto; padding: 5px; border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 14px 34px #000a; }
+#layMenu p { margin: 5px 9px 3px; font-size: 12px; }
+#layMenu button { display: block; width: 100%; padding: 5px 9px; border: 0; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#layMenu button:hover { background: var(--sel); }
+.stk button { touch-action: none; }
 .lift { opacity: .35; }
-.grab, .grab * { cursor: grabbing !important; }
+.pane.hey { animation: hey 1.1s ease-out; }
+@keyframes hey { 0%, 60% { box-shadow: inset 0 0 0 2px var(--purple-hover); } 100% { box-shadow: inset 0 0 0 2px transparent; } }
+.grab, .grab * { cursor: grabbing !important; user-select: none !important; }
 #layHint { position: fixed; z-index: 40; display: grid; place-items: center; border: 2px solid var(--purple-hover); border-radius: 9px; background: color-mix(in srgb, var(--purple) 38%, transparent); color: #fff; font-weight: 700; text-align: center; text-shadow: 0 1px 4px #000; pointer-events: none; }
 #layHint[hidden] { display: none; }
 #layGhost { position: fixed; z-index: 41; max-width: 260px; padding: 5px 12px; border: 1px solid var(--purple-hover); border-radius: 8px; background: var(--sel); color: var(--hi); font-weight: 700; pointer-events: none; }
-#profMenu, #layAdd, #clipPop, #layGhost { background: linear-gradient(var(--box), var(--box)), linear-gradient(var(--bg), var(--bg)), #16141b; }
+#profMenu, #layMenu, #clipPop, #layGhost { background: linear-gradient(var(--box), var(--box)), linear-gradient(var(--bg), var(--bg)), #16141b; }
 
 /* Never a scrollbar anywhere. Long lists still move with the mouse wheel. */
 .wsList, .wsList * { scrollbar-width: none; }

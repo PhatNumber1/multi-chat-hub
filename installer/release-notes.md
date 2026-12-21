@@ -7,6 +7,13 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.20.1:
+
+- **Drag things right where they are:** the Move button is gone. Drag any account box, the totals, the tabs or the text bar. Chat, Activity, Clips and the watch list have a small handle at the top when you point at them.
+- **Your layout stays the same:** only the piece you drag moves. The watch list, the Activity and Live now tabs and three boxes across all stay put.
+- Click a handle to hide a piece, bring one back, undo, lock everything in place or go back to the normal layout.
+- **Update closes OBS for real:** it asks OBS to close first, then force quits it if it has not closed in a few seconds. That ends a stream or recording, so finish those first.
+
 New in 0.20.0:
 
 - **Profiles:** a menu at the top left with Default and Profile 1, 2 and 3. Each keeps its own layout, tabs, colors and sounds, and saves by itself. Your accounts stay the same in all of them.

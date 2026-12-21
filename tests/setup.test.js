@@ -77,3 +77,10 @@ test('only mods and you can ask for a clip in chat', () => {
   assert.equal(Q.isAsk(m('!clip', 'vip')), false);
   assert.equal(Q.isAsk(m('!clips', 'moderator')), false);
 });
+
+test('a row dropped into a row keeps the sizes of the others', () => {
+  const t = plain(C.move({ d: 'row', k: [{ id: 'chat', s: 7 }, { id: 'act', s: 3 }] }, ['watch'], 'act', 'right', 'watch', 0.28));
+  assert.deepEqual(t.k.map((k) => k.id), ['chat', 'act', 'watch']);
+  assert.equal(t.k[0].s, 7);
+  assert.ok(Math.abs(t.k[1].s + t.k[2].s - 3) < 1e-9);
+});

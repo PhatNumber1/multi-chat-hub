@@ -254,6 +254,7 @@
     const c = el('div', { class: 'acct stat bxCard' + (a.off || cfgOf(a).chat === false ? ' quiet' : '') + (isLive(a) ? '' : ' offline'), style: '--c:' + (COLOR[a.platform] || '#7b7d89') },
       el('div', { class: 'bxCardHead' }, nameBtn(a, viewers(a, !wide() && !(MCH.layout && MCH.layout.on()))), quick(a), chatBtn(a)));
     const ks = keysFor(a);
+    c.dataset.acct = a.id; // so it can be dragged on its own
     if (ks.length) c.append(el('div', { class: 'bxGrid' }, ...ks.map((k) => stat(a, k))));
     c.append(tikFoot(a));
     return c;

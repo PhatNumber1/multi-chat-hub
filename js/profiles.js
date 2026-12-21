@@ -30,7 +30,6 @@
     const p = B.list.find((x) => x.id === id);
     menu.hidden = true;
     if (!p || p.id === B.cur) { draw(); return; }
-    if (MCH.layout) MCH.layout.done();
     const was = B.cur, old = cur(), oldData = old.data;
     old.data = own(settings);
     B.cur = p.id;

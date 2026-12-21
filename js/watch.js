@@ -433,13 +433,13 @@
     strip.style.setProperty('--ws', AV[settings.watchSize] + 'px');
     if (!showIt) { strip.replaceChildren(); flyKey = null; return; }
     const btn = (icon, label, fn, extra) => el('button', Object.assign({ type: 'button', title: label, 'aria-label': label, on: { click: fn } }, extra || {}), icon);
-    const grip = btn('⠿', 'Drag to move the watch list', () => toast('Hold and drag ⠿ to a side of chat.'), { class: 'wsGrip' });
-    grip.addEventListener('pointerdown', dragStart);
+    const grip = btn('⠿', 'Drag to move the watch list', () => toast('Hold and drag ⠿ where you want it.'), { class: 'wsGrip' });
+    grip.addEventListener('pointerdown', (e) => { if (!MCH.layout || !MCH.layout.can()) dragStart(e); }); // js/arrange.js moves it anywhere
     const wide = btn(settings.watchWide ? '⇥' : '⇔', settings.watchWide ? 'Hide names' : 'Show names', () => { settings.watchWide = !settings.watchWide; MCH.saveSettings(); drawStrip(); });
     const hide = btn('✕', 'Hide the watch list', () => { if (own) { MCH.layout.hide('watch'); return; } settings.watchStrip = 'off'; MCH.saveSettings(); drawStrip(); toast('Watch list hidden. Turn it back on in Live now or in Settings > Layout and tabs > Live now.'); });
     const fly = flyKey && l.find((s) => s.key === flyKey);
     strip.replaceChildren(
-      el('div', { class: 'wsHead' }, el('button', { type: 'button', class: 'wsTitle', title: 'Open Live now', on: { click: openTab } }, el('i', { class: 'wsDot' }), 'LIVE ', el('b', {}, String(l.length))), el('span', { class: 'wsBtns' }, own ? '' : grip, own ? '' : wide, hide)),
+      el('div', { class: 'wsHead' }, el('button', { type: 'button', class: 'wsTitle', title: 'Open Live now', on: { click: openTab } }, el('i', { class: 'wsDot' }), 'LIVE ', el('b', {}, String(l.length))), el('span', { class: 'wsBtns' }, grip, own ? '' : wide, hide)),
       el('div', { class: 'wsList' }, ...(l.length ? l.map((s) => el('button', { type: 'button', class: 'wsItem' + (s.key === flyKey ? ' on' : '') + (s.fresh ? ' fresh' : ''), title: s.name + ' · ' + (s.viewers == null ? 'live' : s.viewers.toLocaleString() + ' viewers'), on: { click: () => { flyKey = flyKey === s.key ? null : s.key; drawStrip(); } } },
         el('span', { class: 'wsRing' }, face(s), mark(s.p)), el('span', { class: 'wsVc' }, short(s.viewers) || 'live'),
         el('span', { class: 'wsName' }, el('b', {}, s.name), viewers(s, true)))) : [el('p', { class: 'wsNone' }, 'Nobody live')])),

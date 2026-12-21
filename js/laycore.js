@@ -21,7 +21,12 @@
       if (!n.g.includes(n.on)) n.on = n.g[0];
       return n;
     }
-    n.k = n.k.map(clean).filter(Boolean).flatMap((k) => (k.k && k.d === n.d ? k.k.map((x) => { const o = Object.assign({}, x); delete o.s; return o; }) : [k]));
+    // A row inside a row joins it, and its pieces share the space it had.
+    n.k = n.k.map(clean).filter(Boolean).flatMap((k) => {
+      if (!k.k || k.d !== n.d) return [k];
+      const sum = k.k.reduce((t, x) => t + (x.s || 1), 0), sized = !!k.s || k.k.some((x) => x.s);
+      return k.k.map((x) => { const o = Object.assign({}, x); delete o.s; if (sized) o.s = (k.s || 1) * (x.s || 1) / sum; return o; });
+    });
     if (!n.k.length) return null;
     return n.k.length === 1 ? keep(n.k[0]) : n;
   }
@@ -37,25 +42,30 @@
     return n.k.length ? n : null;
   }
   // Puts x beside the piece `to`, or on a side of the whole window when `to` is empty. side 'tabs' stacks them.
-  function put(n, to, side, x) {
+  function put(n, to, side, x, share) {
     if (!n) return x;
     const d = side === 'left' || side === 'right' ? 'row' : 'col', first = side === 'left' || side === 'top';
-    if (!to) return { d, k: first ? [x, n] : [n, x] };
+    if (!to) {
+      if (d === 'row') { x = Object.assign({}, x, { s: 0.25 }); n = Object.assign({}, n, { s: 0.75 }); }
+      return { d, k: first ? [x, n] : [n, x] };
+    }
     if (n.id === to || (n.g && n.g.includes(to))) {
       const size = n.s ? { s: n.s } : {};
       if (side === 'tabs') { const more = leaves(x); return Object.assign({ g: [...leaves(n), ...more], on: x.on || more[0] }, size, n.px ? { px: n.px } : {}); }
-      return Object.assign({ d, k: first ? [x, bare(n)] : [bare(n), x] }, size);
+      const m = bare(n);
+      if (share && d === 'row') { x = Object.assign({}, x, { s: share }); m.s = 1 - share; }
+      return Object.assign({ d, k: first ? [x, m] : [m, x] }, size);
     }
-    if (n.k) n.k = n.k.map((k) => put(k, to, side, x));
+    if (n.k) n.k = n.k.map((k) => put(k, to, side, x, share));
     return n;
   }
   // Moves pieces: takes them out, then puts them down together.
-  function move(tree, ids, to, side, on) {
+  function move(tree, ids, to, side, on, share) {
     let t = tree;
     for (const id of ids) t = cut(t, id);
     t = clean(t);
     const at = to && leaves(t).includes(to) ? to : '';
-    return clean(put(t, at, !at && side === 'tabs' ? 'bottom' : side, node(ids, on)));
+    return clean(put(t, at, !at && side === 'tabs' ? 'bottom' : side, node(ids, on), share));
   }
   // Shows one tab of a stack. True when the piece was in one.
   function show(n, id) {
@@ -75,8 +85,9 @@
       if (Array.isArray(a.k) && (a.d === 'row' || a.d === 'col')) { const k = a.k.slice(0, 40).map((x) => walk(x, deep + 1)).filter(Boolean); return k.length ? size(a, { d: a.d, k }) : null; }
       return null;
     };
-    const o = v && typeof v === 'object' ? v : {}, t = clean(walk(o.t, 0));
-    return { on: o.on === true && !!t, t, hide: [...new Set((Array.isArray(o.hide) ? o.hide : []).filter((x) => typeof x === 'string' && PIECE.test(x)))].slice(0, 80) };
+    const o = v && typeof v === 'object' ? v : {}, t = clean(walk(o.t, 0)), z = o.z;
+    const look = z && typeof z === 'object' && ['', 'snug', 'tinySize', 'mini'].includes(z.c) && z.w > 0 && z.h > 0 ? { z: { c: z.c, w: Number(z.w), h: Number(z.h) } } : {};
+    return { ...look, on: o.on === true && !!t, t, hide: [...new Set((Array.isArray(o.hide) ? o.hide : []).filter((x) => typeof x === 'string' && PIECE.test(x)))].slice(0, 80), lock: o.lock === true };
   }
   // Tabs you made: { id, name, b: [{ k: what it does, l: its name, o: its option, c: color, a: account }] }
   const HEX = /^#[0-9a-f]{6}$/i;

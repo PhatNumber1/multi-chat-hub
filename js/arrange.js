@@ -1,18 +1,19 @@
 (function () {
   'use strict';
-  // Move things: every part of the dock can be dragged, snapped, resized and stacked as tabs, like OBS's own docks.
-  // Off until you use it, so the normal layout is untouched. The real parts are moved, never copied.
+  // Every part of the dock can be dragged where it is, snapped, resized and stacked as tabs, like OBS's own docks.
+  // The normal layout stays exactly as it is until something is dropped somewhere else. The real parts are moved, never copied.
   const { el, settings } = MCH;
   const { toast, label, section, boxes } = MCH.app;
   const core = MCH.layCore, $ = (id) => document.getElementById(id), body = document.body;
-  const lay = $('lay'), park = $('park'), bar = $('layBar'), panel = $('panel'), modPage = $('modPage');
+  const lay = $('lay'), park = $('park'), panel = $('panel'), modPage = $('modPage');
   const NAMES = { live: 'Go Live buttons', all: 'Totals', accts: 'All accounts in one piece', tabs: 'Tabs', chat: 'Chat', act: 'Activity', send: 'Text bar', watch: 'Watch list', clips: 'Clips' };
   const PARTS = { live: ['live', 'outputs'], all: ['overall'], accts: ['stats'], tabs: ['tabs'], chat: ['search', 'results', 'chatWrap'], act: ['activity'], send: ['send', 'raid'], watch: ['watch'] };
   const LIST = ['chat', 'act', 'watch', 'clips']; // these fill the space left and move with the mouse wheel; the rest are as tall as they need
   const MIN = 0.55, LOW = 0.4;
-  const TIP = 'Drag a title to move it. Drop it on the middle of another piece to make tabs. Drag a line to resize.', TIGHT = 'Getting tight in here. Drop pieces on top of each other to make tabs.';
+  const HOME = ['live', 'act', 'watch']; // until you move these they stay in their usual place
   const copy = (x) => JSON.parse(JSON.stringify(x));
-  let V = null, was = false, moving = false, drawn = '', hist = [], fresh = false, busy = false;
+  let V = null, was = false, dragging = false, drawn = '', hist = [], busy = false;
+  const can = () => !settings.layout.lock && !settings.clean && !body.classList.contains('statsMode') && !!MCH.clips && !!MCH.boards;
 
   const nameOf = (id) => (id[0] === 'a' && id[1] === ':' ? (() => { const a = boxes().find((x) => x.id === id.slice(2)); return a ? label(a) : 'Account'; })() : NAMES[id] || (settings.boards.find((b) => b.id === id) || { name: 'My tab' }).name);
   const flat = (n) => (n.id ? !LIST.includes(n.id) : n.g ? n.g.every((i) => !LIST.includes(i)) : n.k.every(flat));
@@ -36,6 +37,7 @@
     if (!homes.has(name)) { const m = document.createComment(name); n.before(m); homes.set(name, m); }
     return n;
   }
+  function back(name) { const m = homes.get(name), n = find(name); if (m && n) { m.replaceWith(n); homes.delete(name); } }
   const nodes = (id) => (PARTS[id] ? PARTS[id].map(take).filter(Boolean) : [host(id)]);
   function pagesHome() { for (const p of [panel, modPage]) if (lay.contains(p)) body.append(p); }
   function restore() {
@@ -43,34 +45,50 @@
     for (const [name, m] of homes) { const n = find(name); if (n && !(name === 'raid' && n.parentNode && n.parentNode.id === 'raidSlot')) m.replaceWith(n); else m.remove(); }
     homes.clear();
     lay.replaceChildren();
-    lay.hidden = bar.hidden = true;
-    body.classList.remove('moved', 'actPiece', 'watchPiece', 'moving');
-    was = moving = false;
+    lay.hidden = true;
+    body.classList.remove('moved', 'actPiece', 'watchPiece');
+    was = false;
     V = null;
     drawn = '';
   }
 
   /* ---------- which pieces there are ---------- */
-  // The first layout is what is on the screen now.
+  // The first layout is measured from what is on the screen now, so nothing else changes when one piece is moved.
+  const seen = (n) => !!n && n.getClientRects().length > 0 && n.offsetHeight > 4;
   function startTree() {
-    const show = (k) => settings.show[k] !== false, k = [], L = core.L, bs = boxes();
-    if (show('live')) k.push(L('live'));
-    if (show('total')) k.push(L('all'));
-    if (['scoreboard', 'switcher'].includes(settings.boxLayout) || !bs.length) k.push(L('accts'));
-    else {
-      const per = Math.min(bs.length, innerWidth >= 1150 ? 4 : innerWidth >= 560 ? 2 : 1), rows = Math.ceil(bs.length / per);
-      const each = Math.ceil(bs.length / rows);
-      for (let i = 0; i < bs.length; i += each) { const r = bs.slice(i, i + each).map((a) => L('a:' + a.id)); k.push(r.length > 1 ? { d: 'row', k: r } : r[0]); }
+    const L = core.L, box = (n) => n.getBoundingClientRect(), out = [], mid = [], col = $('chatCol'), chat = $('chatBox'), act = find('activity');
+    const cards = [...document.querySelectorAll('#stats .bxCards > [data-acct]')].filter(seen);
+    if (seen(find('overall'))) out.push([box(find('overall')).top, L('all')]);
+    if (cards.length) {
+      const rows = new Map();
+      for (const c of cards) { const y = c.offsetTop; if (!rows.has(y)) rows.set(y, []); rows.get(y).push(c); }
+      for (const r of rows.values()) { const k = r.map((c) => L('a:' + c.dataset.acct)); out.push([box(r[0]).top, k.length > 1 ? { d: 'row', k } : k[0]]); }
+    } else if (seen(find('stats'))) out.push([box(find('stats')).top, L('accts')]);
+    else settings.layout.hide = boxes().map((x) => 'a:' + x.id);
+    const split = body.classList.contains('split') && seen(act), side = split && body.classList.contains('sideways');
+    mid.push([box(chat).top, L('chat')]);
+    for (const id of ['tabs', 'send']) if (seen($(id))) (side && col.contains($(id)) ? mid : out).push([box($(id)).top, L(id)]);
+    const sort = (l) => l.sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+    let main = mid.length > 1 ? { d: 'col', k: sort(mid) } : mid[0][1];
+    if (split) {
+      const A = L('act'), c = box(side ? col : chat), r = box(act);
+      main.s = (side ? c.width : c.height) / 100;
+      A.s = (side ? r.width : r.height) / 100;
+      main = { d: side ? 'row' : 'col', k: (side ? c.left <= r.left : c.top <= r.top) ? [main, A] : [A, main] };
     }
-    const tabs = L('tabs');
-    if (settings.tabs.where !== 'bottom') k.push(tabs);
-    const s = Math.min(75, Math.max(20, settings.splitSize)) / 100, side = settings.splitDir === 'side' || (settings.splitDir !== 'stack' && innerWidth >= 560);
-    if (settings.split) k.push(side ? { d: 'row', k: [L('chat', 1 - s), L('act', s)] } : { d: 'col', s: 1, k: [L('act', s), L('chat', 1 - s)] });
-    else k.push(L('chat'));
-    if (settings.tabs.where === 'bottom') k.push(tabs);
-    if (show('send')) k.push(L('send'));
-    return core.clean({ d: 'col', k });
+    out.push([box(chat).top, main]);
+    return core.clean({ d: 'col', k: sort(out) });
   }
+  // Before the first change: the normal layout, as pieces.
+  function base() {
+    if (was && V) return;
+    MCH.app.setTab('chat');
+    settings.layout.hide = [];
+    settings.layout.z = { c: document.documentElement.className, w: innerWidth, h: innerHeight };
+    V = startTree();
+  }
+  // The dock keeps the slim or full look it had, as long as it is about the same size.
+  function dense() { const z = settings.layout.z; return z && settings.uiAuto && Math.abs(innerWidth / z.w - 1) < 0.15 && Math.abs(innerHeight / z.h - 1) < 0.15 ? z.c : ''; }
   // The saved layout with today's accounts: gone ones out, new ones in beside the others.
   function view() {
     let t = copy(settings.layout.t);
@@ -90,7 +108,7 @@
     }
     return t || core.L('chat');
   }
-  function keep() { hist.push(copy(settings.layout)); if (hist.length > 40) hist.shift(); }
+  function keep() { hist.push(copy({ l: settings.layout, split: settings.split, strip: settings.watchStrip })); if (hist.length > 40) hist.shift(); }
   function store() { settings.layout.t = copy(V); settings.layout.on = true; MCH.saveSettings(); drawn = ''; apply(); }
 
   /* ---------- drawing ---------- */
@@ -101,11 +119,10 @@
     const inside = el('div', { class: 'in in-' + id.split(':')[0] });
     inside.append(...nodes(id));
     for (const x of all) if (x !== id) park.append(...nodes(x));
-    if (moving) p.append(el('div', { class: 'grip' }, el('span', {}, '⠿ ' + (n.g ? 'All ' + n.g.length + ' tabs' : nameOf(id))), el('button', { type: 'button', title: 'Take it off the screen', 'aria-label': 'Take ' + nameOf(id) + ' off the screen', on: { click: () => hide(id) } }, '✕')));
     p.append(inside);
     if (n.g) {
       p.append(el('div', { class: 'stk', role: 'group', 'aria-label': 'Tabs in this spot' }, ...n.g.map((x) => {
-        const b = el('button', { type: 'button', class: x === id ? 'on' : '', on: { click: () => { if (!moving) show(x); } } }, nameOf(x));
+        const b = el('button', { type: 'button', class: x === id ? 'on' : '', on: { click: () => { show(x); } } }, nameOf(x));
         b.dataset.stk = x;
         b.setAttribute('aria-pressed', String(x === id));
         return b;
@@ -130,7 +147,7 @@
     if (busy) return;
     const want = settings.layout.on && !!settings.layout.t && !settings.clean && MCH.clips && MCH.boards;
     if (!want) { if (was) { busy = true; restore(); busy = false; MCH.app.applyLook(); } return; }
-    const next = view(), l = core.leaves(next), key = JSON.stringify([next, moving, l.map(nameOf)]);
+    const next = view(), l = core.leaves(next), key = JSON.stringify([next, settings.layout.hide, l.map(nameOf)]);
     if (key === drawn && was) return; // what is on the screen keeps its own tree
     V = next;
     MCH.app.stick(() => rebuild(l, key));
@@ -142,17 +159,15 @@
     drawn = key;
     was = true;
     body.classList.add('moved');
-    body.classList.toggle('moving', moving);
     body.classList.toggle('actPiece', l.includes('act'));
     body.classList.toggle('watchPiece', l.includes('watch'));
     lay.hidden = false;
     pagesHome();
-    for (const id of Object.keys(PARTS)) if (!l.includes(id)) park.append(...nodes(id));
+    for (const id of Object.keys(PARTS)) if (!l.includes(id)) { if (HOME.includes(id) && (id !== 'live' || !settings.layout.hide.includes(id))) PARTS[id].forEach(back); else park.append(...nodes(id)); }
     for (const [id, h] of hosts) if (!l.includes(id)) h.remove();
     lay.replaceChildren(render(V));
     // The text bar's lists open away from the edge it is near.
     const sp = lay.querySelector('.pane[data-id=send]');
-    drawBar();
     busy = false;
     MCH.app.relayout();
     MCH.boxes.draw(true);
@@ -207,14 +222,12 @@
     let ok = whole();
     // Heights set by hand give way when there is no room for them any more.
     if (!ok && lay.querySelector('[data-fx]')) { for (const e of lay.querySelectorAll('[data-fx]')) e.style.flex = ''; ok = whole(); }
-    const tip = $('layTip');
-    if (tip) tip.textContent = ok && Z > 0.72 ? TIP : TIGHT;
   }
   let fitTimer = 0;
   new ResizeObserver(() => { cancelAnimationFrame(fitTimer); fitTimer = requestAnimationFrame(fit); }).observe(lay);
   // Between resizes nothing changes size by itself, unless something new would be cut off.
   setInterval(() => {
-    if (!was || moving || document.hidden || Z <= LOW || lay.querySelector('.pickList:not([hidden]), .emoteBox:not([hidden]), .wsFly')) return;
+    if (!was || dragging || document.hidden || Z <= LOW || lay.querySelector('.pickList:not([hidden]), .emoteBox:not([hidden]), .wsFly')) return;
     lay.classList.add('measure');
     const cut = over(lay) || insides().some(over);
     lay.classList.remove('measure');
@@ -222,63 +235,47 @@
   }, 2000);
 
   /* ---------- moving ---------- */
-  function drawBar() {
-    bar.hidden = !moving;
-    if (!moving) return;
-    const b = (t, fn, cls, off) => el('button', { type: 'button', class: cls || '', disabled: !!off, on: { click: fn } }, t);
-    bar.replaceChildren(el('span', { id: 'layTip' }, TIP), b('+ Add a piece', addMenu), b('Undo', undo, '', !hist.length), b('Start over', () => { keep(); settings.layout.hide = []; V = startTree(); store(); }), b('Done', done, 'primary'));
-  }
-  function start() {
-    MCH.app.closePanel();
-    if (MCH.mod) MCH.mod.close();
-    if (settings.clean) MCH.app.setClean(false);
-    MCH.app.setTab('chat');
-    fresh = !settings.layout.on || !settings.layout.t;
-    hist = [];
-    if (fresh) { settings.layout.t = startTree(); settings.layout.hide = []; settings.layout.on = true; }
-    moving = true;
-    drawn = '';
-    apply();
-  }
-  function done() {
-    if (!moving) return;
-    moving = false;
-    // Nothing was changed: stay with the normal layout.
-    if (fresh && !hist.length) settings.layout.on = false;
-    fresh = false;
-    hist = [];
-    MCH.saveSettings();
-    drawn = '';
-    menuOff();
-    apply();
-  }
   function undo() {
     const h = hist.pop();
     if (!h) return;
-    settings.layout = h;
-    settings.split = core.leaves(h.t).includes('act');
+    settings.layout = h.l;
+    settings.split = h.split;
+    settings.watchStrip = h.strip;
     MCH.saveSettings();
     drawn = '';
     apply();
+    MCH.app.arrangeTabs();
+    MCH.app.setTab('chat');
+    MCH.watch.draw();
   }
   function normal() {
-    moving = false;
-    settings.layout = { on: false, t: null, hide: [] };
-    hist = [];
+    keep();
+    settings.layout = { on: false, t: null, hide: [], lock: !!settings.layout.lock };
     MCH.saveSettings();
     apply();
+    MCH.app.arrangeTabs();
+    MCH.watch.draw();
+    toast('Back to the normal layout.', undo);
   }
   function hide(id) {
-    if (core.leaves(V).length < 2) { toast('Something has to stay on the screen.'); return; }
+    if (id === 'chat') { toast('Chat has to stay on the screen.'); return; }
     keep();
-    V = core.clean(core.cut(V, id));
+    // Not moved yet: these two have a switch of their own, so the layout stays as it is.
+    if (!was && id === 'act') { MCH.app.setSplit(false); toast('Activity is in its tab now.', undo); return; }
+    if (id === 'watch') settings.watchStrip = 'off';
+    if (!has(id) && id === 'watch') { MCH.saveSettings(); MCH.watch.draw(); toast('Watch list hidden.', undo); return; }
+    base();
+    V = core.clean(core.cut(V, id)) || core.L('chat');
     if (!settings.layout.hide.includes(id)) settings.layout.hide.push(id);
     if (id === 'act') settings.split = false;
     store();
+    MCH.app.arrangeTabs();
+    toast(nameOf(id) + ' hidden.', undo);
   }
   function add(id) {
     if (has(id)) { show(id); return; }
     keep();
+    base();
     settings.layout.hide = settings.layout.hide.filter((x) => x !== id);
     if (id === 'accts') for (const x of core.leaves(V)) if (x.startsWith('a:')) V = core.cut(V, x);
     V = core.clean(V);
@@ -290,6 +287,13 @@
     else V = core.put(V, chat ? 'chat' : '', 'top', core.L(id));
     V = core.clean(V);
     store();
+  }
+  // From its tab: brings a piece to the front of its stack and points it out.
+  function pointAt(id) {
+    if (!has(id)) return;
+    show(id);
+    const p = [...lay.querySelectorAll('.pane')].find((n) => n.dataset.id === id);
+    if (p) { p.classList.remove('hey'); void p.offsetWidth; p.classList.add('hey'); }
   }
   function show(id) {
     if (!has(id)) return;
@@ -303,19 +307,82 @@
   }
   let menu = null;
   function menuOff() { if (menu) { menu.remove(); menu = null; } }
-  function addMenu() {
-    if (menu) { menuOff(); return; }
-    const l = core.leaves(V), can = [...Object.keys(NAMES), ...boxes().map((a) => 'a:' + a.id), ...settings.boards.map((b) => b.id)].filter((id) => !l.includes(id));
-    menu = el('div', { id: 'layAdd', role: 'menu' }, ...(can.length ? can.map((id) => el('button', { type: 'button', role: 'menuitem', on: { click: () => { menuOff(); add(id); } } }, '+ ' + nameOf(id))) : [el('p', { class: 'dim' }, 'Everything is already on the screen.')]));
-    bar.append(menu);
+  function missing() {
+    const l = core.leaves(was ? V : startTree()), here = { live: !settings.layout.hide.includes('live'), watch: body.classList.contains('watching') };
+    return [...Object.keys(NAMES), ...boxes().map((x) => 'a:' + x.id), ...settings.boards.map((b) => b.id)]
+      .filter((id) => !l.includes(id) && !here[id] && !(id.startsWith('a:') && l.includes('accts')));
   }
-  document.addEventListener('click', (e) => { if (menu && e.target.isConnected && !bar.contains(e.target)) menuOff(); });
+  // A click on the little handle: what else can be done with that piece.
+  function openMenu(p) {
+    if (menu) { menuOff(); return; }
+    const b = (t, fn) => el('button', { type: 'button', role: 'menuitem', on: { click: () => { menuOff(); gripOff(); fn(); } } }, t), more = missing();
+    menu = el('div', { id: 'layMenu', role: 'menu' }, el('p', { class: 'dim' }, p.ids.map(nameOf).join(' + ')),
+      p.id !== 'chat' ? b('Hide ' + nameOf(p.id), () => hide(p.id)) : '', hist.length ? b('Undo the last change', undo) : '', was ? b('Back to the normal layout', normal) : '',
+      b('Lock everything in place', () => { lock(true); toast('Locked. Unlock it in Settings > Layout and tabs > Move things.', () => lock(false)); }),
+      more.length ? el('p', { class: 'dim' }, 'Add to the screen') : '', ...more.map((id) => b('+ ' + nameOf(id), () => add(id))));
+    body.append(menu);
+    const r = grip.getBoundingClientRect(), z = parseFloat(body.style.zoom) || 1, m = menu.getBoundingClientRect();
+    menu.style.left = Math.max(4, Math.min(innerWidth - m.width - 4, r.left)) / z + 'px';
+    menu.style.top = Math.max(4, Math.min(innerHeight - m.height - 4, r.bottom + 4)) / z + 'px';
+  }
+  function lock(v) { settings.layout.lock = v; MCH.saveSettings(); body.classList.toggle('layLock', v); gripOff(); }
+  document.addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target) && e.target !== grip) menuOff(); }, true);
+  document.addEventListener('keydown', (e) => { if (menu && e.key === 'Escape') menuOff(); });
+
+  /* ---------- which piece is under the pointer ---------- */
+  const NORMAL = [['#overall', 'all'], ['#tabs', 'tabs'], ['#send', 'send'], ['#activity', 'act'], ['#chatBox, #pins', 'chat'], ['#stats', 'accts']];
+  const one = (id, n) => ({ id, ids: [id], n });
+  function at(t) {
+    if (!t || !t.closest || t.closest('#panel, #modPage, #card, #dialog, #layMenu')) return null;
+    let q = t.closest('#watch');
+    if (q && !has('watch')) return one('watch', q);
+    q = t.closest('#live, #outputs');
+    if (q && !has('live')) return one('live', $('live').querySelector('.liveMain') || q);
+    if (was) { q = t.closest('#lay .pane'); return q ? { id: q.dataset.id, ids: q.dataset.g.split(' '), n: q } : null; }
+    q = t.closest('#stats .bxCards > [data-acct]');
+    if (q) return one('a:' + q.dataset.acct, q);
+    for (const [s, id] of NORMAL) if ((q = t.closest(s)) && !(id === 'accts' && q.querySelector('.bxCards'))) return one(id, id === 'chat' ? $('chatBox') : q);
+    return null;
+  }
+  function targets() {
+    if (was) return [...lay.querySelectorAll('.pane')].map((n) => ({ id: n.dataset.id, ids: n.dataset.g.split(' '), n }));
+    const cards = [...document.querySelectorAll('#stats .bxCards > [data-acct]')].map((n) => one('a:' + n.dataset.acct, n));
+    return [...cards, ...NORMAL.filter(([, id]) => id !== 'accts' || !cards.length).map(([s, id]) => one(id, document.querySelector(s.split(',')[0])))].filter((p) => seen(p.n));
+  }
+  function area() {
+    if (was) return lay.getBoundingClientRect();
+    const top = Math.min(...targets().map((p) => p.n.getBoundingClientRect().top));
+    return { left: 0, right: innerWidth, top, bottom: innerHeight, width: innerWidth, height: innerHeight - top };
+  }
+
+  // A small handle on the piece you point at. Drag it, or click it for more.
+  const grip = el('button', { type: 'button', id: 'layGrip', hidden: true, tabIndex: -1, 'aria-label': 'Drag to move, click for more' }, '⠿⠿');
+  body.append(grip);
+  let hot = null, hotTimer = 0;
+  function gripOff() { grip.hidden = true; hot = null; }
+  document.addEventListener('pointerover', (e) => {
+    if (dragging || menu) return;
+    clearTimeout(hotTimer);
+    if (e.target === grip) return;
+    const p = can() ? at(e.target) : null;
+    if (!p) { hotTimer = setTimeout(() => { if (!menu && !dragging) gripOff(); }, 300); return; }
+    if (hot && hot.n === p.n && !grip.hidden) return;
+    hot = p;
+    const r = p.n.getBoundingClientRect(), z = parseFloat(body.style.zoom) || 1;
+    grip.hidden = false;
+    grip.title = p.ids.map(nameOf).join(' + ') + ': drag to move, click for more';
+    grip.style.left = (r.left + r.width / 2) / z - 20 + 'px';
+    grip.style.top = Math.max(0, r.top / z - 6) + 'px';
+  });
+  document.documentElement.addEventListener('pointerleave', () => { if (!menu && !dragging) gripOff(); });
 
   // Drag a line between two pieces. What is in them is fitted while you drag.
   function size(ev, n, i, box) {
-    if (!moving || ev.button !== 0) return;
+    if (!can() || ev.button !== 0) return;
     ev.preventDefault();
     ev.stopPropagation();
+    dragging = true;
+    gripOff();
     keep();
     const kids = [...box.children].filter((x) => !x.classList.contains('div')), R = n.d === 'row', z = parseFloat(lay.firstElementChild.style.zoom) || 1, page = (parseFloat(body.style.zoom) || 1) * z;
     const long = (x) => { const q = x.getBoundingClientRect(); return (R ? q.width : q.height) / page; };
@@ -337,7 +404,7 @@
       cancelAnimationFrame(fitTimer);
       fitTimer = requestAnimationFrame(fit);
     };
-    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); store(); };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); dragging = false; store(); };
     addEventListener('pointermove', mv);
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
@@ -345,42 +412,50 @@
 
   // Drag a piece: it snaps to the nearest side of the piece under the pointer, to a whole side of the dock, or stacks as tabs.
   const SIDE = { left: 'Left', right: 'Right', top: 'Above', bottom: 'Below', tabs: 'Stack as tabs' };
-  function spot(x, y, from, tb, ids) {
-    const W = lay.getBoundingClientRect(), near = (o) => Object.keys(o).reduce((a, b) => (o[b] < o[a] ? b : a));
+  function spot(x, y, list, W, all) {
+    const near = (o) => Object.keys(o).reduce((p, q) => (o[q] < o[p] ? q : p));
     if (x < W.left - 20 || x > W.right + 20 || y < W.top - 60 || y > W.bottom + 20) return null;
     const ed = { left: x - W.left, right: W.right - x, top: y - W.top, bottom: W.bottom - y }, m = near(ed);
     if (ed[m] < 12) return { to: '', side: m, r: W };
-    const o = [...lay.querySelectorAll('.pane')].find((q) => { const r = q.getBoundingClientRect(); return x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4; });
-    if (!o || (o === from && !tb)) return null;
-    const to = o === from ? o.dataset.g.split(' ').find((i) => i !== ids[0]) : o.dataset.id, r = o.getBoundingClientRect();
-    const f = { left: (x - r.left) / r.width, right: (r.right - x) / r.width, top: (y - r.top) / r.height, bottom: (r.bottom - y) / r.height };
+    const o = all.find((p) => { const r = p.n.getBoundingClientRect(); return x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4; });
+    if (!o) return null;
+    const own = o.ids.some((i) => list.includes(i)), to = own ? o.ids.find((i) => !list.includes(i)) : o.id;
+    if (!to) return null;
+    const r = o.n.getBoundingClientRect(), f = { left: (x - r.left) / r.width, right: (r.right - x) / r.width, top: (y - r.top) / r.height, bottom: (r.bottom - y) / r.height };
     let side = near(f);
-    if (f[side] > 0.27) { if (o === from) return null; side = 'tabs'; }
+    if (f[side] > 0.27) { if (own) return null; side = 'tabs'; }
     return { to, side, r };
   }
-  lay.addEventListener('pointerdown', (ev) => {
-    if (!moving || ev.button !== 0) return;
-    const tb = ev.target.closest('[data-stk]'), g = tb || ev.target.closest('.grip');
-    if (!g || (!tb && ev.target.closest('button'))) return;
-    ev.preventDefault();
-    const from = g.closest('.pane'), list = tb ? [tb.dataset.stk] : from.dataset.g.split(' '), x0 = ev.clientX, y0 = ev.clientY;
-    let far = false, drop = null;
+  // Boxes, totals, tabs and buttons can be dragged by any part of them. Chat and lists only by the handle, so text can still be picked.
+  const NOT = 'input, select, textarea, a, label, .div, .pickList, .emoteBox, #raid, [role=slider], [role=dialog]';
+  document.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0 || !can() || dragging || !ev.target.closest) return;
+    const t = ev.target, tb = t.closest('[data-stk]'), handle = t === grip || !!t.closest('.wsGrip'), p = t === grip ? hot : at(t);
+    if (!p || (!handle && !tb && (LIST.includes(p.id) || t.closest(NOT)))) return;
+    if (handle) ev.preventDefault();
+    const list = tb ? [tb.dataset.stk] : p.ids, x0 = ev.clientX, y0 = ev.clientY, lift = tb || p.n;
+    let far = false, drop = null, W = null, all = null;
     const ghost = el('div', { id: 'layGhost' }, list.map(nameOf).join(' + ')), hint = el('div', { id: 'layHint', hidden: true });
     const zoom = parseFloat(body.style.zoom) || 1;
     const mv = (e) => {
       if (!far) {
-        if (Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
-        far = true;
+        if (Math.hypot(e.clientX - x0, e.clientY - y0) < (handle ? 5 : 10)) return;
+        far = dragging = true;
+        menuOff();
+        grip.hidden = true;
+        W = area();
+        all = targets();
         body.append(hint, ghost);
-        (tb || from).classList.add('lift');
+        lift.classList.add('lift');
         body.classList.add('grab');
+        getSelection().removeAllRanges();
       }
       ghost.style.left = Math.min(innerWidth - ghost.offsetWidth * zoom - 4, e.clientX + 12) / zoom + 'px';
       ghost.style.top = (e.clientY + 10) / zoom + 'px';
-      drop = core.leaves(V).length > list.length ? spot(e.clientX, e.clientY, from, tb, list) : null;
+      drop = spot(e.clientX, e.clientY, list, W, all);
       hint.hidden = !drop;
       if (!drop) return;
-      const q = drop.to ? 0.5 : 0.22, b = { l: drop.r.left, t: drop.r.top, w: drop.r.width, h: drop.r.height };
+      const q = drop.to ? 0.5 : 0.25, b = { l: drop.r.left, t: drop.r.top, w: drop.r.width, h: drop.r.height };
       if (drop.side === 'left') b.w *= q;
       if (drop.side === 'right') { b.l += b.w * (1 - q); b.w *= q; }
       if (drop.side === 'top') b.h *= q;
@@ -391,17 +466,37 @@
     const end = (e) => {
       removeEventListener('pointermove', mv); removeEventListener('pointerup', end); removeEventListener('pointercancel', cancel); removeEventListener('keydown', esc, true);
       ghost.remove(); hint.remove(); body.classList.remove('grab');
-      (tb || from).classList.remove('lift');
-      if (!far) { if (tb && e) show(tb.dataset.stk); return; }
-      if (!drop) return;
-      keep();
-      V = core.move(V, list, drop.to, drop.side, from.dataset.id);
-      store();
+      lift.classList.remove('lift');
+      dragging = false;
+      if (!far) { if (t === grip && e) openMenu(p); return; }
+      // Letting go of a drag is not a click on whatever is there.
+      const eat = (c) => { c.stopPropagation(); c.preventDefault(); };
+      addEventListener('click', eat, true);
+      setTimeout(() => removeEventListener('click', eat, true), 0);
+      gripOff();
+      if (drop) put(list, drop, p.id);
     };
     const cancel = () => { drop = null; end(); };
     const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancel(); } };
     addEventListener('pointermove', mv); addEventListener('pointerup', end); addEventListener('pointercancel', cancel); addEventListener('keydown', esc, true);
   });
+  document.addEventListener('dragstart', (e) => { if (dragging) e.preventDefault(); });
+  function put(list, drop, front) {
+    keep();
+    const name = list.map(nameOf).join(' + ');
+    // The watch list has its own place on each side of chat, so nothing else has to change.
+    if (list[0] === 'watch' && !has('watch') && drop.to === 'chat' && drop.side !== 'tabs') { settings.watchStrip = drop.side; MCH.saveSettings(); MCH.watch.draw(); toast('Watch list moved.', undo); return; }
+    base();
+    settings.layout.hide = settings.layout.hide.filter((x) => !list.includes(x));
+    if (list.includes('act')) settings.split = true;
+    V = core.move(V, list, drop.to === 'act' && !core.leaves(V).includes('act') ? 'chat' : drop.to, drop.side, front, list[0] === 'watch' ? 0.28 : 0);
+    // The text bar goes along when Chat leaves it alone beside something else.
+    const alone = (n) => !!n.k && ((n.d === 'row' && n.k.some((k) => k.id === 'send')) || n.k.some(alone));
+    if (list.includes('chat') && alone(V)) V = core.move(V, ['send'], 'chat', 'bottom', 'send');
+    store();
+    MCH.app.arrangeTabs();
+    toast(name + ' moved.', undo);
+  }
 
   /* ---------- pages, settings ---------- */
   // Tab pages open where Chat is, when there is room for them. Otherwise they cover the pieces.
@@ -413,12 +508,16 @@
   }
   function settingsSection() {
     const b = (t, fn, cls) => el('button', { type: 'button', class: cls || '', on: { click: fn } }, t);
-    return section('Move things', el('p', { class: 'dim' }, 'Drag any part of the dock where you want it and it snaps in place. Drop one on the middle of another and they become tabs, like OBS’s own docks. Drag the lines between them to resize. It saves to the profile you are in.'),
-      el('div', { class: 'row left' }, b('Move things', start, 'primary'), was || settings.layout.on ? b('Back to the normal layout', () => { normal(); MCH.app.renderPanel(); }) : ''),
-      el('p', { class: 'dim' }, 'Also at the top: the four-way arrow.'));
+    const c = el('input', { type: 'checkbox', checked: !!settings.layout.lock });
+    c.addEventListener('change', () => lock(c.checked));
+    const redo = (fn) => () => { fn(); MCH.app.renderPanel(); };
+    return section('Move things', el('p', { class: 'dim' }, 'Drag any part of the dock right where it is, and it snaps into its new place. Chat and lists have a small handle at the top when you point at them. Drop one on the middle of another and they become tabs, like OBS’s own docks. Drag the space between moved pieces to resize. It saves to the profile you are in.'),
+      el('label', { class: 'check' }, c, 'Lock everything in place'),
+      el('div', { class: 'row left' }, hist.length ? b('Undo the last change', redo(undo)) : '', was || settings.layout.on ? b('Back to the normal layout', redo(normal)) : ''),
+      el('p', { class: 'dim' }, 'To hide a part or bring one back, click its handle.'));
   }
-  $('moveBtn').addEventListener('click', () => (moving ? done() : start()));
-  MCH.layout = { on, has, host, apply, fit, start, done, normal, show, piece, hide, forget, pageHost, settingsSection, moving: () => moving, tree: () => copy(V) };
+  MCH.layout = { on, has, host, apply, fit, can, dense, normal, show, pointAt, piece, hide, forget, pageHost, settingsSection, tree: () => copy(V) };
+  body.classList.toggle('layLock', !!settings.layout.lock);
   apply();
   MCH.app.arrangeTabs();
 })();

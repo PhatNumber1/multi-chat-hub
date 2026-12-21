@@ -104,19 +104,22 @@ static class Core
         if (SkipObsCheck || !File.Exists(exe)) return;
         try { Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe), UseShellExecute = true }); } catch (Exception) { }
     }
-    // Asks OBS to close the normal way, as if you pressed its X. If you are live or recording,
-    // OBS asks you first, so nothing ever stops without you saying so.
+    // Asks OBS to close the normal way first, so it saves your scenes. If it has not closed in a few
+    // seconds (it is asking something, stuck, or in the tray), it is force quit.
     public static bool CloseObs(Action<string> say)
     {
         if (!ObsOpen) return true;
-        foreach (var p in Process.GetProcessesByName("obs64"))
-            try { if (p.MainWindowHandle == IntPtr.Zero) return false; p.CloseMainWindow(); } catch (Exception) { return false; }
-        for (int i = 0; i < 120 && ObsOpen; i++)
-        {
-            if (say != null && i % 4 == 0) say(i < 12 ? "Closing OBS" : "Waiting for OBS to close (answer OBS if it asks)");
-            Thread.Sleep(500);
-        }
-        return !ObsOpen;
+        if (say != null) say("Closing OBS");
+        foreach (var p in Process.GetProcessesByName("obs64")) try { p.CloseMainWindow(); } catch (Exception) { }
+        for (int i = 0; i < 16 && ObsOpen; i++) Thread.Sleep(500);
+        if (!ObsOpen) return true;
+        if (say != null) say("Force quitting OBS");
+        foreach (var p in Process.GetProcessesByName("obs64")) try { p.Kill(); p.WaitForExit(5000); } catch (Exception) { }
+        for (int i = 0; i < 10 && ObsOpen; i++) Thread.Sleep(500);
+        if (ObsOpen) return false;
+        // OBS leaves this empty note while it runs. Left behind, OBS would ask about Safe Mode when it opens again.
+        try { foreach (var f in Directory.GetFiles(Path.Combine(Config, ".sentinel"), "run_*")) File.Delete(f); } catch (Exception) { }
+        return true;
     }
 
     // Files an older version had that this one does not: gone, so nothing old is left behind in OBS.
@@ -1475,7 +1478,7 @@ class Setup : Form
             bool open = Core.ObsOpen;
             body.Height = 200;
             head.Text = open && !Updating ? "Close OBS" : "Ready";
-            body.Text = open && Updating ? "OBS is open. Update closes OBS for you, takes out the old version, puts in " + Core.Version + " and opens OBS again, ready to go.\n\nIf you are live or recording, OBS asks you first. Your accounts and settings are kept."
+            body.Text = open && Updating ? "OBS is open. Update closes OBS for you, takes out the old version, puts in " + Core.Version + " and opens OBS again, ready to go.\n\nIf OBS does not close in a few seconds, it is force quit. That ends any stream or recording, so finish those first. Your accounts and settings are kept."
                 : open ? "OBS is open. Close it to continue. Check the system tray too.\n\nWaiting for OBS to close..."
                 : Removing ? "This removes everything Multi Chat Hub put on this PC: the dock, both of its docks in OBS, its saved sign-ins, keys, TikTok Go Live's accounts and chat history.\n\nYour other docks and OBS's settings are not changed. It cannot be undone."
                 : Updating ? "OBS is closed. Your accounts and settings are kept."
@@ -1559,7 +1562,7 @@ class Setup : Form
                 if (updating && Core.ObsOpen)
                 {
                     Say(1, "Closing OBS");
-                    if (!Core.CloseObs(what => Say(1, what))) throw new InvalidOperationException("OBS did not close. If it is in the system tray, right-click it there and choose Exit, then press Update again.");
+                    if (!Core.CloseObs(what => Say(1, what))) throw new InvalidOperationException("Windows did not let OBS be closed. Close it yourself, then press Update again.");
                     reopen = true;
                     Thread.Sleep(800); // OBS lets go of its files
                 }

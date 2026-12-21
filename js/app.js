@@ -90,7 +90,7 @@
     place();
     const root = document.documentElement;
     document.body.style.zoom = settings.uiAuto ? '' : String(settings.uiZoom / 100);
-    if (moved()) { root.className = ''; fitKey = ''; return; } // js/arrange.js fits its own pieces
+    if (moved()) { root.className = MCH.layout.dense(); fitKey = ''; return; } // js/arrange.js fits its own pieces
     if (!settings.uiAuto) { root.className = ''; fitKey = ''; return; }
     const key = [innerWidth, innerHeight, accounts.length, settings.boxLayout, settings.boxFit, document.body.classList.contains('statsMode'), $('today').hidden].join('|');
     if (!force && key === fitKey) return;
@@ -793,7 +793,7 @@
     const T = settings.tabs, nav = $('tabs');
     for (const b of nav.querySelectorAll('.tab.mine')) if (!boardOf(b.id.slice(4))) b.remove();
     // A piece of its own on the main screen (Move things) needs no tab as well.
-    const own = moved() ? { activity: 'act', clips: 'clips' } : {};
+    const own = moved() ? { activity: '-', live: '-' } : {}; // Activity keeps its tab, as in the normal layout; // 'live' as a piece is the Go Live buttons, not the Live now tab
     for (const k of T.order) {
       const mine = !TABS[k] && boardOf(k);
       if (!TABS[k] && !mine) continue;
@@ -928,7 +928,7 @@
     panel.style.top = isPage(tab) ? room + 'px' : '';
     $('modPage').style.top = room + 'px';
   }
-  for (const t of ['chat', 'activity']) $(TABS[t]).addEventListener('click', () => { closePanel(); if (MCH.mod) MCH.mod.close(); if (MCH.card) MCH.card.close(); setTab(t); if (moved()) MCH.layout.show(t === 'activity' ? 'act' : t); });
+  for (const t of ['chat', 'activity']) $(TABS[t]).addEventListener('click', () => { closePanel(); if (MCH.mod) MCH.mod.close(); if (MCH.card) MCH.card.close(); setTab(t); if (moved() && t === 'activity' && MCH.layout.has('act')) { setTab('chat'); MCH.layout.pointAt('act'); } else if (moved()) MCH.layout.show(t === 'activity' ? 'act' : t); });
   $('addAcct').addEventListener('click', () => MCH.accounts.add());
   $('tabStream').addEventListener('click', () => MCH.stream.open());
   $('tabCommands').addEventListener('click', () => MCH.commands.open());
