@@ -19,7 +19,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Multi Chat Hub Helper")]
 [assembly: AssemblyProduct("Multi Chat Hub")]
-[assembly: AssemblyDescription("Reads Rumble chat for the Multi Chat Hub dock")]
+[assembly: AssemblyDescription("Reads Rumble chat and moves clips for the Multi Chat Hub dock")]
 
 static class Helper
 {
@@ -40,6 +40,7 @@ static class Helper
             try { l = new TcpListener(IPAddress.Loopback, Port); l.Start(); }
             catch (SocketException) { return; }
             Clips.MakeKey();
+            AitumClips.Watch(); // a vertical clip length still waiting for OBS to close
             while (true)
             {
                 TcpClient c;
@@ -228,11 +229,38 @@ static class Clips
             case "/clips/save": lock (one) return Save(get("from"), get("dir"), get("sub"), get("name"));
             case "/clips/open": return Open(get("path"), get("how") == "play");
             case "/clips/pick": return Pick();
+            case "/clips/vert": return AitumClips.Info();
+            case "/clips/vertlen": return AitumClips.Ask(get("len"));
+            case "/clips/vertsave": return SaveVertical(get("since"), get("dir"), get("sub"), get("name"));
         }
         status = 404;
         return Json("error", "not found");
     }
 
+    // Aitum does not say where it saved, so this waits for the new video in its Backtrack folder.
+    // since: when Clip was pressed. The dock asks after the main clip has been moved away.
+    static string SaveVertical(string since, string dir, string sub, string name)
+    {
+        long ms;
+        var folder = Safe(AitumClips.Folder() ?? "");
+        if (folder == null || !Directory.Exists(folder) || !long.TryParse(since, out ms)) return Json("error", "no folder");
+        var at = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(ms).AddSeconds(-1);
+        if (DateTime.UtcNow - at > TimeSpan.FromMinutes(5) || at > DateTime.UtcNow.AddMinutes(1)) return Json("error", "too old");
+        string got = null; int same = 0; long size = -1;
+        for (int i = 0; i < 80; i++, Thread.Sleep(250))
+        {
+            var found = new List<string>();
+            try { foreach (var f in Directory.GetFiles(folder)) if (Video.IsMatch(f) && File.GetCreationTimeUtc(f) >= at) found.Add(f); } catch (Exception) { continue; }
+            if (found.Count > 1) return Json("error", "more than one"); // never guesses
+            if (found.Count == 0) { got = null; continue; }
+            long now;
+            try { now = new FileInfo(found[0]).Length; } catch (Exception) { continue; }
+            same = found[0] == got && now == size && now > 0 ? same + 1 : 0;
+            got = found[0]; size = now;
+            if (same >= 3) lock (one) return Save(got, dir, sub, name);
+        }
+        return Json("error", "not found");
+    }
     static string Save(string from, string dir, string sub, string name)
     {
         // Only a video that was written just now, which is what OBS does when it saves a clip.

@@ -32,7 +32,10 @@
   }
   const pill = el('div', { class: 'msgPill' }, pick);
   const form = el('form', {}, msgBox, fix, el('div', { class: 'msgRow' }, pill, coins, el('span', { id: 'raidSlot' }), el('span', { class: 'msgGap' }),
-    tool('shield', 'Moderator page', () => document.getElementById('mod').click(), 'extra'), tool('gear', 'Chat settings', () => openPanel('Show / hide'), 'extra'), el('button', { type: 'button', id: 'clipBtn', class: 'msgTool clipBtn', 'aria-label': 'Clip', hidden: true }, MCH.icon('clip'), el('span', {}, 'Clip')), go));
+    tool('shield', 'Moderator page', () => document.getElementById('mod').click(), 'extra'), tool('gear', 'Chat settings', () => openPanel('Show / hide'), 'extra'), el('span', { id: 'clipGroup', class: 'clipGroup', hidden: true },
+      el('button', { type: 'button', id: 'clipBtn', class: 'msgTool clipBtn', 'aria-label': 'Clip' }, MCH.icon('clip'), el('span', {}, 'Clip')),
+      el('button', { type: 'button', id: 'clipVert', class: 'msgTool clipBtn', 'aria-label': 'Vertical clip', hidden: true }, MCH.icon('phone'), el('span', {}, 'Vertical')),
+      el('button', { type: 'button', id: 'clipSet', class: 'msgTool clipBtn', title: 'Clip settings: length, folder and what to clip', 'aria-label': 'Clip settings' }, MCH.icon('gear'))), go));
   const quote = el('div', { class: 'quote', hidden: true });
   let answering = null; // the message being replied to
   const sent = [];

@@ -200,6 +200,18 @@ static class Aitum
         if (st == null || Get(st, "key") != key) throw new InvalidDataException("The change did not check out, so nothing was changed.");
         Write(path, now);
     }
+    // The platform OBS's own stream is set to, when that is not TikTok: its key must never be replaced by a TikTok one.
+    public static string OtherService()
+    {
+        try
+        {
+            var d = Parse(File.ReadAllText(Path.Combine(ProfileDir(), "service.json"), Encoding.UTF8));
+            var st = d.ContainsKey("settings") ? d["settings"] as Dictionary<string, object> : null;
+            var name = st == null ? "" : Get(st, "service") ?? "";
+            return Get(d, "type") == "rtmp_custom" || name.Length == 0 || name.IndexOf("tiktok", StringComparison.OrdinalIgnoreCase) >= 0 ? "" : name;
+        }
+        catch (Exception) { return ""; }
+    }
     static string Set(string text, Dictionary<string, int[]> at, string field, string value)
     {
         int[] p;
@@ -480,15 +492,13 @@ class GoLive : Form
     }
     static Control Rule(int y) { var l = new Label { BackColor = Line }; l.SetBounds(24, y, 492, 1); return l; }
     void Say(string t) { problem.Text = t; }
-    static string Where(string o) { return o == "obs" ? "OBS's own stream" : "Aitum: " + o; }
-    bool Valid(string o) { return o == "obs" || outputs.Exists(x => x.Name == o); }
-    // An output no other account uses yet: a TikTok one first, then OBS's own stream.
+    static string Where(string o) { return o.Length == 0 ? "nowhere yet" : o == "obs" ? "OBS's own stream" : "Aitum: " + o; }
+    bool Valid(string o) { return (o == "obs" && Aitum.OtherService().Length == 0) || outputs.Exists(x => x.Name == o); }
+    // A TikTok output no other account uses yet, or OBS's own stream when that is free for TikTok. "" when there is none.
     string FreeOutput()
     {
         foreach (var o in outputs) if (o.TikTok && !Store.Accounts.Exists(a => a.Out == o.Name)) return o.Name;
-        if (!Store.Accounts.Exists(a => a.Out == "obs")) return "obs";
-        foreach (var o in outputs) if (!Store.Accounts.Exists(a => a.Out == o.Name)) return o.Name;
-        return "obs";
+        return Aitum.OtherService().Length == 0 && !Store.Accounts.Exists(a => a.Out == "obs") ? "obs" : "";
     }
     // Options and names typed into the cards go back into the store.
     void Keep()
@@ -542,9 +552,9 @@ class GoLive : Form
         foreach (var o in outputs) to.Items.Add("Aitum: " + o.Name);
         to.Items.Add("OBS's own stream (Settings, Stream)");
         int at = a.Out == "obs" ? outputs.Count : outputs.FindIndex(o => o.Name == a.Out);
-        to.SelectedIndex = at < 0 ? outputs.Count : at;
-        to.SelectedIndexChanged += delegate { a.Out = to.SelectedIndex >= outputs.Count ? "obs" : outputs[to.SelectedIndex].Name; Draw(); };
-        var hint = new Label { Text = a.Out == "obs" ? "The key can go in while OBS is open." : "", ForeColor = Dim, Font = new Font("Segoe UI", 8.5f) };
+        to.SelectedIndex = at;
+        to.SelectedIndexChanged += delegate { if (to.SelectedIndex < 0) return; a.Out = to.SelectedIndex >= outputs.Count ? "obs" : outputs[to.SelectedIndex].Name; Draw(); };
+        var hint = new Label { Text = a.Out.Length == 0 ? "Needs an output of its own" : a.Out == "obs" ? "The key can go in while OBS is open." : "", ForeColor = Dim, Font = new Font("Segoe UI", 8.5f) };
         hint.SetBounds(350, 42, 120, 34);
         var lc = new Button { Text = "Open Live Center as " + Nm(a.Name), FlatStyle = FlatStyle.Flat, ForeColor = Purple, BackColor = Color.White };
         lc.FlatAppearance.BorderColor = Purple;
@@ -639,7 +649,12 @@ class GoLive : Form
             if (noName != null) { Say("Give each account a name."); return; }
             var miss = on.FindAll(a => a.Key.Length == 0);
             if (miss.Count > 0) { Say("Copy the key for " + string.Join(" and ", miss.ConvertAll(a => a.Name).ToArray()) + " first."); return; }
-            foreach (var a in on) if (on.FindAll(b => b.Out == a.Out).Count > 1) { Say("Two accounts stream to " + Where(a.Out) + ". Pick a different one for each."); return; }
+            var none = on.Find(a => a.Out.Length == 0);
+            if (none != null) { Say(none.Name + " needs a stream of its own. In Aitum, add an output called TikTok " + none.Name + ", then open this again."); return; }
+            var other = Aitum.OtherService();
+            var main = on.Find(a => a.Out == "obs");
+            if (main != null && other.Length > 0) { Say("OBS's own stream is set to " + other + ", so a TikTok key can't go there. Pick another output for " + main.Name + "."); return; }
+            foreach (var a in on) if (Store.Accounts.FindAll(b => b.Out == a.Out).Count > 1) { Say("Two accounts stream to " + Where(a.Out) + ". Pick a different one for each."); return; }
             Keep();
             Go(1);
         }

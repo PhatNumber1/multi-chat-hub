@@ -196,7 +196,7 @@
     }
     return el('button', { type: 'button', class: 'endBtn', title: 'End ' + name + ' in OBS', 'aria-label': 'End the stream on ' + label(a), on: { click: (e) => { if (settings.confirmLive) { stop(e); sure.add(a.id); draw(true); } else go(e); } } }, el('i', { class: 'endSq', 'aria-hidden': 'true' }), 'End');
   }
-  const endKey = (a) => { const o = endOut(a), s = startOut(a); return [o ? [o.id, o.active] : 0, s ? [s.id, MCH.live.working(s.id)] : 0, sure.has(a.id), settings.quick]; };
+  const endKey = (a) => { const o = endOut(a), s = startOut(a); return [o ? [o.id, o.active] : 0, s ? [s.id, MCH.live.working(s.id)] : 0, sure.has(a.id), settings.quick, !o && !s && MCH.live && MCH.live.shares && MCH.live.shares(a)]; };
   // Start, on an account that is offline. Only when it is sure which OBS stream is this account's.
   const startOut = (a) => { const o = settings.quick.start && !isLive(a) && MCH.live && MCH.live.startFor ? MCH.live.startFor(a) : null; return o && !o.active && !o.off ? o : null; };
   function quick(a) {
@@ -216,6 +216,8 @@
           el('button', { type: 'button', class: 'endNo', 'aria-label': 'No, stay offline', on: { click: (e) => { stop(e); sure.delete(a.id); draw(true); } } }, 'No')));
       } else kids.push(btn('play', 'Start', 'Start ' + name + ' in OBS', () => { if (settings.confirmLive) { sure.add(a.id); draw(true); } else go(); }, 'goBtn'));
     }
+    const sh = !s && !isLive(a) && settings.quick.start && MCH.live && MCH.live.shares ? MCH.live.shares(a) : null;
+    if (sh) kids.push(btn('gear', 'Set up stream', label(a) + ' has no stream of its own yet. ' + sh.out + ' belongs to ' + sh.who, () => MCH.app.openPanel('Account buttons')));
     const end = isLive(a) ? endBtn(a) : '';
     if (end) kids.push(end);
     return kids.length ? el('span', { class: 'bxQuick' }, ...kids) : '';

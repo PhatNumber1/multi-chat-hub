@@ -40,7 +40,7 @@
   const need = (b, what) => { if (!b.o.trim()) throw new Error('pick ' + what + ' for this button in Settings > My tabs'); return b.o.trim(); };
   // key: [name, group, { option label, choices, default, run }]
   const DO = {
-    clip: ['Clip', 'Twitch', { opt: 'What', of: () => [['', 'As in Clips settings'], ['file', 'Video file only'], ['twitch', 'Twitch clip only']], run: (b) => MCH.clips.clip(b.o === 'file' ? { main: true, vert: false, twitch: false } : b.o === 'twitch' ? { main: false, vert: false, twitch: true } : null) }],
+    clip: ['Clip', 'Twitch', { opt: 'What', of: () => [['', 'As in Clips settings'], ['file', 'Video file only'], ['twitch', 'Twitch clip only'], ['vert', 'Vertical clip only (Aitum)']], run: (b) => b.o === 'vert' ? MCH.clips.vertical() : MCH.clips.clip(b.o === 'file' ? { main: true, vert: false, twitch: false } : b.o === 'twitch' ? { main: false, vert: false, twitch: true } : null) }],
     tstart: ['Start timer', 'Timers', { opt: 'Minutes (0 counts up)', def: '10', run: (b) => { const n = mins(b.o, 10); T = { at: Date.now(), end: n ? Date.now() + n * 60000 : 0 }; saveT(); did = n ? 'Timer started: ' + minText(n) + '.' : 'Timer started.'; } }],
     tend: ['End timer', 'Timers', { run: () => { if (T) endTimer('Timer ended at ' + clock() + '.'); else did = 'No timer is running.'; } }],
     tplus: ['Add time', 'Timers', { opt: 'Minutes', def: '5', run: (b) => { const n = mins(b.o, 5); if (T && T.end) { T.end += n * 60000; saveT(); did = 'Added ' + minText(n) + '.'; } else did = 'No countdown is running.'; } }],

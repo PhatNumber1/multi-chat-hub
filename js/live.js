@@ -2,14 +2,19 @@
   'use strict';
   const { el, settings } = MCH;
   const { ask, toast, form, openPanel, renderPanel, logo, section } = MCH.app;
-  const { KINDS, Outputs, ObsClient, DemoObs, platformOf, startOrder, stopOrder } = MCH.obs;
+  const { KINDS, Outputs, ObsClient, DemoObs, platformOf, startOrder, stopOrder, owners } = MCH.obs;
   const bar = document.getElementById('live'), drawer = document.getElementById('outputs');
   const BADGE = { instagram: 'IG', facebook: 'FB', trovo: 'TR', x: 'X' };
   let triedSaved = false, autoTried = false, autoUsed = null, usedAuto = false, listed = false, client = null, outs = null, open = false, run = 0, hasPassword = false, polling = false, again = false;
   const busy = new Map(); // output id -> 'Starting…' or 'Stopping…'
 
   const label = (o) => settings.liveNames[o.id] || o.name;
-  const shown = () => (outs ? outs.list.filter((o) => !settings.liveHidden.includes(o.id)) : []);
+  // Your accounts, for telling which stream is whose.
+  const mine = () => (settings.demo ? MCH.app.accounts.map((a) => ({ id: a.id, platform: a.platform, names: [a.name] })) : settings.accounts.map((c) => ({ id: c.id, platform: c.platform, names: [c.channel, c.nick] })));
+  // A stream for a platform you have not added an account for. One that is running always shows, so it can be ended.
+  const CAN_ADD = ['twitch', 'tiktok', 'kick', 'youtube', 'facebook', 'instagram', 'rumble'];
+  const notMine = (o) => { const p = o.kind === 'stream' && !o.main ? platformOf(label(o)) : ''; return CAN_ADD.includes(p) && !mine().some((a) => a.platform === p); };
+  const shown = () => (outs ? outs.list.filter((o) => !settings.liveHidden.includes(o.id) && (!settings.liveMine || o.active || busy.has(o.id) || !notMine(o))) : []);
   const ready = () => !!client && client.state === 'ok' && !!outs && outs.list.length > 0;
   const clock = (ms) => {
     const s = Math.floor(ms / 1000), p = (n) => String(n).padStart(2, '0');
@@ -144,7 +149,7 @@
   let lastDraw = '';
   function draw(force) {
     // Skip identical redraws so a click is never lost to a rebuild.
-    const key = JSON.stringify([client && client.state, client && client.note, open, hasPassword, outs && outs.list.map((o) => [o.id, o.active, o.off, o.reconnecting, o.paused]), [...busy], settings.liveHidden, settings.liveNames, settings.liveTags, settings.liveChips, outs && outs.hasSuite]);
+    const key = JSON.stringify([client && client.state, client && client.note, open, hasPassword, outs && outs.list.map((o) => [o.id, o.active, o.off, o.reconnecting, o.paused]), [...busy], settings.liveHidden, settings.liveNames, settings.liveTags, settings.liveChips, settings.liveMine, mine().map((a) => a.platform), outs && outs.hasSuite]);
     if (key !== lastDraw || force) {
       lastDraw = key;
       if (!client) {
@@ -255,21 +260,22 @@
   }
   /* ---------- End buttons on each live account ---------- */
 
-  // Which OBS stream an account ends: your choice in Settings, or the one stream named for its platform
-  // (two TikTok outputs: the one with the account's name in it), or the main stream when none is named for it.
+  // Which OBS stream belongs to an account: your choice in Settings, or found from the stream's name.
+  // Two accounts on one platform never share one, see owners() in obs.js.
   const streams = () => (ready() ? outs.list.filter((o) => o.kind === 'stream') : []);
-  function guessFor(a) {
-    const all = streams(), named = all.filter((o) => platformOf(label(o)) === a.platform);
-    if (named.length === 1) return named[0];
-    if (named.length > 1) { const n = String(a.name || '').toLowerCase(); return named.find((o) => n && label(o).toLowerCase().includes(n)) || null; }
-    return all.find((o) => o.id === 'main:stream' && !platformOf(label(o))) || null;
-  }
+  const ownerMap = () => owners(mine(), streams().map((o) => ({ id: o.id, name: label(o) })), settings.endMap);
   function outputFor(a) {
     if (!a || a.link || !ready()) return null;
-    const pick = settings.endMap[a.id];
-    if (pick === 'none') return null;
-    if (pick) return streams().find((o) => o.id === pick) || null;
-    return guessFor(a);
+    const id = ownerMap()[a.id];
+    return (id && streams().find((o) => o.id === id)) || null;
+  }
+  // An account without a stream of its own, because another account on that platform has the only one.
+  function shares(a) {
+    if (!a || a.link || !ready() || settings.endMap[a.id] === 'none') return null;
+    const map = ownerMap();
+    if (map[a.id]) return null;
+    const other = mine().find((x) => x.id !== a.id && x.platform === a.platform && map[x.id]), o = other && streams().find((x) => x.id === map[other.id]);
+    return o ? { who: other.names[1] || other.names[0] || MCH.look.platforms[other.platform], out: label(o) } : null;
   }
   // Which stream a Start button starts. Stricter than End: only one you picked, one named for the platform,
   // or OBS's own stream for your first Twitch account. It never guesses for anyone else.
@@ -298,15 +304,17 @@
     const real = accounts.filter((a) => !a.link);
     if (!ready()) kids.push(el('p', { class: 'dim' }, 'Connect OBS to choose which stream each account ends.'));
     else if (real.length) {
-      kids.push(el('p', { class: 'dim' }, 'Which OBS stream each account starts and ends. It is found from the stream’s name; change it if it guessed wrong. Start only shows when it is sure.'));
+      kids.push(el('p', { class: 'dim' }, 'Which OBS stream each account starts and ends. Each account has its own: two accounts on one platform never share a stream.'));
       for (const a of real) {
-        const g = guessFor(a), now = settings.endMap[a.id] || '';
-        const s = el('select', { 'aria-label': 'Stream that ' + MCH.app.label(a) + ' ends' },
-          el('option', { value: '', selected: !now }, 'Found by itself: ' + (g ? label(g) : 'none found')),
-          ...streams().map((o) => el('option', { value: o.id, selected: now === o.id }, label(o))),
-          el('option', { value: 'none', selected: now === 'none' }, 'No End button'));
-        s.addEventListener('change', () => { if (s.value) settings.endMap[a.id] = s.value; else delete settings.endMap[a.id]; MCH.saveSettings(); if (MCH.boxes) MCH.boxes.draw(true); });
+        const g = outputFor(a), map = ownerMap(), now = settings.endMap[a.id] || '', sh = shares(a);
+        const user = (o) => { const x = mine().find((m) => m.id !== a.id && m.platform === a.platform && map[m.id] === o.id); return x ? ' (used by ' + (x.names[1] || x.names[0]) + ')' : ''; };
+        const s = el('select', { 'aria-label': 'Stream of ' + MCH.app.label(a) },
+          el('option', { value: '', selected: !now }, 'Found by itself: ' + (g && !now ? label(g) : 'none of its own')),
+          ...streams().map((o) => el('option', { value: o.id, selected: now === o.id }, label(o) + user(o))),
+          el('option', { value: 'none', selected: now === 'none' }, 'No Start or End button'));
+        s.addEventListener('change', () => { if (s.value && s.value !== 'none') for (const m of mine()) if (m.id !== a.id && m.platform === a.platform && settings.endMap[m.id] === s.value) delete settings.endMap[m.id]; if (s.value) settings.endMap[a.id] = s.value; else delete settings.endMap[a.id]; MCH.saveSettings(); if (MCH.boxes) MCH.boxes.draw(true); renderPanel(); });
         kids.push(el('label', {}, MCH.look.platforms[a.platform] + ' · ' + MCH.app.label(a), s));
+        if (sh) kids.push(el('p', { class: 'warn' }, MCH.app.label(a) + ' has no stream of its own yet: ' + sh.out + ' belongs to ' + sh.who + '. To go live on both, add another output in Aitum Stream Suite and name it “' + MCH.look.platforms[a.platform] + ' ' + a.name + '”.' + (a.platform === 'tiktok' ? ' Then put this account’s own key in it with TikTok Go Live (Windows Start menu).' : ' Then put this account’s own stream key in it.')));
       }
     }
     return MCH.app.section('Account buttons', ...kids);
@@ -357,9 +365,13 @@
     const c = el('input', { type: 'checkbox', checked: settings.confirmLive });
     c.addEventListener('change', () => { settings.confirmLive = c.checked; MCH.saveSettings(); });
     kids.push(el('label', { class: 'check' }, c, 'Ask before starting or ending one stream'));
+    const only = el('input', { type: 'checkbox', checked: settings.liveMine });
+    only.addEventListener('change', () => { settings.liveMine = only.checked; MCH.saveSettings(); draw(true); renderPanel(); });
+    kids.push(el('label', { class: 'check' }, only, 'Only show platforms I have added an account for'));
     if (outs && outs.list.length) {
       kids.push(el('p', { class: 'dim' }, 'Outputs: untick to hide. You can rename each one and note its canvas.'));
       for (const o of outs.list) {
+        if (settings.liveMine && notMine(o)) continue;
         const on = el('input', { type: 'checkbox', checked: !settings.liveHidden.includes(o.id), 'aria-label': 'Show ' + o.name });
         on.addEventListener('change', () => { settings.liveHidden = settings.liveHidden.filter((x) => x !== o.id).concat(on.checked ? [] : [o.id]); MCH.saveSettings(); draw(true); });
         const text = (group, hint, value) => {
@@ -380,7 +392,7 @@
   const stats = async () => (client && client.state === 'ok' ? client.request('GetStats') : null);
   const state = () => (client ? { state: client.state, note: client.note } : { state: 'off', note: 'Not set up' });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && client && client.state !== 'ok' && !settings.demo) reconnect(true); });
-  MCH.live = { busy: making, stats, reconnect, start, settingsSection, endSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord, streamingNow, endFor, findOutput, mainOutput, startMain, startOutput, outputFor, startFor, endOne, label,
+  MCH.live = { busy: making, stats, reconnect, start, settingsSection, endSection, draw, onAir, state, connect, askGoLive, askEnd, askRecord, streamingNow, endFor, findOutput, mainOutput, startMain, startOutput, outputFor, startFor, shares, endOne, label,
     set, find: (id) => (ready() ? outs.find(id) || null : null), outputs: () => (ready() ? shown() : []), working: (id) => busy.get(id) || '', save: (o) => outs.saveClip(o),
     obs: (type, data) => (client ? client.request(type, data) : Promise.reject(new Error('OBS is not connected'))) };
   setInterval(poll, 2000);

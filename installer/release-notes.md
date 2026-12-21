@@ -7,6 +7,16 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.20.2:
+
+- **Two TikTok accounts stay separate:** the dock used to give OBS's one TikTok output to both accounts, so Start on one could start the other. Each account now has its own stream. One without its own says **Set up stream** instead.
+- TikTok Go Live never puts a TikTok key in OBS's own stream when that is set to another platform, such as Twitch.
+- **Vertical clips:** a Vertical button next to Clip saves your Aitum vertical screen, into your own folder.
+- **Clip settings button** right beside the Clip buttons: length and folder for the main and the vertical clips. Aitum takes a new vertical length the next time OBS opens.
+- **Settings open right away** on a page, with the other pages in a list beside it.
+- Only platforms you have added show as Go Live buttons. You can turn that off in Settings, Go Live.
+- The live list shows just the number of viewers.
+
 New in 0.20.1:
 
 - **Drag things right where they are:** the Move button is gone. Drag any account box, the totals, the tabs or the text bar. Chat, Activity, Clips and the watch list have a small handle at the top when you point at them.

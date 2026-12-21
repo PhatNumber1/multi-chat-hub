@@ -14,7 +14,7 @@ $tik = Join-Path $env:TEMP "mch-tiktok-$PID.exe"
 if ($LASTEXITCODE -ne 0) { throw "Compiler failed on TikTokGoLive ($LASTEXITCODE)" }
 # The Rumble helper too.
 $hlp = Join-Path $env:TEMP "mch-helper-$PID.exe"
-& $csc /nologo /target:winexe /platform:anycpu /optimize+ "/out:$hlp" "/win32icon:$PSScriptRoot\logo.ico" /reference:System.Windows.Forms.dll "$PSScriptRoot\Helper.cs" $info
+& $csc /nologo /target:winexe /platform:anycpu /optimize+ "/out:$hlp" "/win32icon:$PSScriptRoot\logo.ico" /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll "$PSScriptRoot\Helper.cs" "$PSScriptRoot\AitumClips.cs" $info
 if ($LASTEXITCODE -ne 0) { throw "Compiler failed on Helper ($LASTEXITCODE)" }
 $files = @(Get-Item "$root\dock.html", "$root\activity.html", "$root\README.md") + @(Get-ChildItem "$root\css", "$root\js" -File)
 $res = $files | ForEach-Object { '/resource:' + $_.FullName + ',app/' + $_.FullName.Substring($root.Length + 1).Replace('\', '/') }

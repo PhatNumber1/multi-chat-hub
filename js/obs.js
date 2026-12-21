@@ -149,6 +149,39 @@
     return k === 'twitter' ? 'x' : k;
   }
 
+  // Which stream belongs to which account: { account id: output id }. An output never belongs to two accounts
+  // of one platform, so starting or ending one account can never touch the other.
+  // accounts: [{ id, platform, names }], outputs: [{ id, name }], picks: { account id: output id or 'none' }
+  function owners(accounts, outputs, picks) {
+    const res = {}, used = new Set(), low = (v) => String(v || '').toLowerCase();
+    const give = (a, id) => { res[a.id] = id; used.add(a.platform + ' ' + id); };
+    const free = (a, id) => !used.has(a.platform + ' ' + id);
+    for (const a of accounts) if (picks[a.id] && picks[a.id] !== 'none' && outputs.some((x) => x.id === picks[a.id]) && free(a, picks[a.id])) give(a, picks[a.id]);
+    const open = accounts.filter((a) => !picks[a.id]);
+    for (const p of new Set(open.map((a) => a.platform))) {
+      const named = outputs.filter((x) => platformOf(x.name) === p), mine = open.filter((a) => a.platform === p), all = accounts.filter((a) => a.platform === p);
+      const other = new Set(); // outputs that name an account
+      for (const x of named) {
+        let best = null, len = 0;
+        for (const a of all) for (const n of a.names) if (n && low(n).length > len && low(x.name).includes(low(n))) { best = a; len = low(n).length; }
+        if (!best) continue;
+        other.add(x.id);
+        if (mine.includes(best) && !res[best.id] && free(best, x.id)) give(best, x.id);
+      }
+      // One output that names nobody goes to the first account still without one.
+      const rest = named.filter((x) => !other.has(x.id) && !used.has(p + ' ' + x.id)), first = mine.find((a) => !res[a.id]);
+      if (rest.length === 1 && first) give(first, rest[0].id);
+    }
+    // OBS's own stream, when its name says no platform: one account only, Twitch first.
+    const main = outputs.find((x) => x.id === 'main:stream' && !platformOf(x.name));
+    if (main && !Object.values(res).includes(main.id)) {
+      const can = open.filter((a) => !res[a.id] && !outputs.some((x) => platformOf(x.name) === a.platform));
+      const who = accounts.some((a) => a.platform === 'twitch') ? can.find((a) => a.platform === 'twitch') : can[0];
+      if (who) give(who, main.id);
+    }
+    return res;
+  }
+
   function buildList(main, suite) {
     const list = [];
     for (const kind of Object.keys(KINDS)) {
@@ -223,5 +256,5 @@
     }
   }
 
-  MCH.obs = { authString, ObsClient, ObsError, DemoObs, Outputs, KINDS, platformOf, buildList, startOrder, stopOrder };
+  MCH.obs = { authString, ObsClient, ObsError, DemoObs, Outputs, KINDS, platformOf, owners, buildList, startOrder, stopOrder };
 })();

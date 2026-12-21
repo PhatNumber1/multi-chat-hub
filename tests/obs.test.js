@@ -120,3 +120,21 @@ test('actions an older sign-in does not allow are known', () => {
   a.scopes = ['user:read:chat'];
   assert.equal(a.can('channel:manage:raids'), false);
 });
+
+const own = (accts, outs, picks = {}) => JSON.parse(JSON.stringify(ctx.MCH.obs.owners(accts.map(([id, platform, name]) => ({ id, platform, names: [name] })), outs.map(([id, name]) => ({ id, name })), picks)));
+const TWO = [['tw', 'twitch', 'PhatOne'], ['t1', 'tiktok', 'PhatOne'], ['t2', 'tiktok', 'PhatTwo']], MAIN = ['main:stream', 'Main stream'];
+test('two TikTok accounts never share one output', () => {
+  assert.deepEqual(own(TWO, [MAIN, ['a', 'TikTok Output']]), { t1: 'a', tw: 'main:stream' });
+  assert.deepEqual(own(TWO, [MAIN, ['a', 'TikTok Output'], ['b', 'TikTok PhatTwo']]), { t2: 'b', t1: 'a', tw: 'main:stream' });
+  assert.deepEqual(own(TWO, [MAIN, ['b', 'TikTok PhatTwo']]), { t2: 'b', tw: 'main:stream' });
+  assert.deepEqual(own(TWO, [MAIN, ['a', 'TikTok 1'], ['b', 'TikTok 2']]), { tw: 'main:stream' }); // not sure, so nobody
+});
+test('a picked output is one account’s, also when both picked it', () => {
+  assert.deepEqual(own(TWO, [MAIN, ['a', 'TikTok Output']], { t2: 'a' }), { t2: 'a', tw: 'main:stream' });
+  assert.deepEqual(own(TWO, [MAIN, ['a', 'TikTok Output']], { t1: 'a', t2: 'a' }), { t1: 'a', tw: 'main:stream' });
+  assert.deepEqual(own(TWO, [MAIN, ['a', 'TikTok Output']], { t1: 'none' }), { t2: 'a', tw: 'main:stream' });
+});
+test('names that start the same are told apart, and the main stream stays with Twitch', () => {
+  assert.deepEqual(own([['x', 'tiktok', 'Phat1'], ['y', 'tiktok', 'Phat10']], [['a', 'TikTok Phat10'], ['b', 'TikTok Phat1']]), { y: 'a', x: 'b' });
+  assert.deepEqual(own([['k', 'kick', 'K'], ['tw', 'twitch', 'T']], [MAIN]), { tw: 'main:stream' });
+});

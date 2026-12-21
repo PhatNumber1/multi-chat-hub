@@ -2,14 +2,14 @@
 
 A private chat dock for OBS. It runs inside OBS: no server, no extra app, no browser tab.
 
-**Status: test build 0.20.1.** Twitch, Kick, YouTube, TikTok, Facebook, Instagram and Rumble in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
+**Status: test build 0.20.2.** Twitch, Kick, YouTube, TikTok, Facebook, Instagram and Rumble in one chat, with each account's numbers at the top, an Activity feed for follows, subs, gifts and raids, Twitch-style chat, Quick Actions, Go Live buttons and Raid Random. Twitch sign-in and the automatic OBS connection work inside OBS. Kick chat was tested live. YouTube and TikTok have not been tried with a real key yet.
 
 ![Chat](docs/chat.png)
 
 ## Install
 
 1. Close OBS.
-2. Run `MultiChatHub-Setup-0.20.1.exe` from the Releases page and pick **First time setup**. A bar shows the install, then you add your accounts one at a time (Twitch with a code, TikTok, Kick, YouTube, Facebook, Instagram, Rumble, X or any link, each with a How to get the key guide), put them in order and pick a style, so the dock is ready the first time OBS opens. Every step can be skipped. Older versions are under [All versions](#all-versions).
+2. Run `MultiChatHub-Setup-0.20.2.exe` from the Releases page and pick **First time setup**. A bar shows the install, then you add your accounts one at a time (Twitch with a code, TikTok, Kick, YouTube, Facebook, Instagram, Rumble, X or any link, each with a How to get the key guide), put them in order and pick a style, so the dock is ready the first time OBS opens. Every step can be skipped. Older versions are under [All versions](#all-versions).
 3. Open OBS. If the dock is not showing, tick **Docks > Multi Chat Hub**. **Docks > Multi Chat Hub Activity** is your alerts in a dock of their own.
 
 The installer copies the dock to `C:\ProgramData\obs-studio\plugins\MultiChatHub`, backs up OBS's settings, adds two entries to OBS's dock list and exits. Run it again and pick **Update** (just a progress bar, everything kept) or **Uninstall** (removes everything: the files, both docks, and the dock's saved sign-ins, keys and chat history; your other docks are not touched). It is not signed yet, so Windows may show a warning.
@@ -22,6 +22,7 @@ Every version can still be downloaded. Newest first. To go back to an older one,
 
 | Version | Date | What's new | Download |
 |---|---|---|---|
+| 0.20.2 | 2026-12-21 | Two TikTok accounts stay separate, vertical clips, clip settings button, simpler Settings, only your platforms show | [MultiChatHub-Setup-0.20.2.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.20.2/MultiChatHub-Setup-0.20.2.exe) |
 | 0.20.1 | 2026-12-21 | Drag anything right where it is, with no Move button; the layout stays the same; Update force quits OBS | [MultiChatHub-Setup-0.20.1.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.20.1/MultiChatHub-Setup-0.20.1.exe) |
 | 0.20.0 | 2026-12-21 | Profiles; Move things (drag, snap, stack as tabs); your own button tabs and timers; Clips; buttons in each account's box | [MultiChatHub-Setup-0.20.0.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.20.0/MultiChatHub-Setup-0.20.0.exe) |
 | 0.19.4 | 2026-12-20 | YouTube subscriptions in Live now; TikTok live checks fixed; only your platforms show | [MultiChatHub-Setup-0.19.4.exe](https://github.com/PhatNumber1/multi-chat-hub/releases/download/v0.19.4/MultiChatHub-Setup-0.19.4.exe) |

@@ -305,7 +305,7 @@
     return el('img', { class: 'wAv ' + (cls || ''), alt: '', loading: 'lazy', src: s.pic, on: { error: (e) => e.target.replaceWith(letter()) } });
   }
   const mark = (p) => el('i', { class: 'wMk', style: 'background:' + COLOR[p], title: P[p] });
-  const viewers = (s, long) => el('span', { class: 'wVc' }, '● ' + (s.viewers == null ? 'live' : (long ? s.viewers.toLocaleString() + ' viewers' : short(s.viewers))));
+  const viewers = (s, long) => el('span', { class: 'wVc' }, '● ' + (s.viewers == null ? 'live' : (long ? s.viewers.toLocaleString() : short(s.viewers))));
   function actions(s, close) {
     const b = (t, fn) => el('button', { type: 'button', on: { click: () => { fn(); if (close) close(); } } }, t);
     const onList = settings.watchList.find((w) => keyOf(w) === s.key);

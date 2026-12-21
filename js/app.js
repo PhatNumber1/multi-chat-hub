@@ -769,7 +769,7 @@
 
   // The panel shows Settings, or one of the account pages from accounts.js.
   let page = null;
-  function openPanel(sect) { if (MCH.mod) MCH.mod.close(); group = sect ? SECTION_GROUP[sect] || null : null; if (sect) openSections.add(sect); findText = ''; page = null; setTab('chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); if (sect && !group) return; if (sect) jumpTo(sect); }
+  function openPanel(sect) { if (MCH.mod) MCH.mod.close(); group = (sect && SECTION_GROUP[sect]) || lastPage(); if (sect) openSections.add(sect); findText = ''; page = null; setTab('chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); if (sect) jumpTo(sect); }
   // t: the tab this page belongs to, if any
   function openPage(fn, t) { if (MCH.mod) MCH.mod.close(); page = fn; setTab(t || 'chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); }
   function closePanel() { panel.hidden = true; page = null; if (MCH.watch) MCH.watch.close(); if (isPage(tab)) setTab('chat'); }
@@ -943,23 +943,22 @@
   function head(title, mark) {
     return el('div', { class: 'row head' }, el('h2', {}, mark, title), el('button', { type: 'button', on: { click: closePanel } }, 'Close'));
   }
-  // Settings: a home page of groups, each opening its own page. A find box searches every page.
+  // Settings opens right on a page (the one you were on last). The list beside it goes to the others and the find box searches them all.
   let group = null, findText = '';
-  // [id, icon, title, what is in it, short name for the page row]
+  // [id, icon, title]
   const GROUPS = [
-    ['accounts', 'person', 'Accounts', 'Add and set up Twitch, TikTok, Kick and YouTube', 'Accounts'],
-    ['layout', 'split', 'Layout and tabs', 'The top, tabs, what shows, clean and stats mode', 'Layout'],
-    ['look', 'pencil', 'Colors and text', 'Backgrounds, name colors, themes and font', 'Colors'],
-    ['chat', 'chat', 'Chat', 'Direction, pinned messages, word filter and links', 'Chat'],
-    ['history', 'clock', 'History and recaps', 'Chat kept across restarts and stream recaps', 'History'],
-    ['alerts', 'bell', 'Activity and alerts', 'The Activity feed, big alerts, Thank buttons and sound', 'Activity'],
-    ['numbers', 'line', 'Numbers', 'The numbers each account shows at the top', 'Numbers'],
-    ['live', 'stream', 'Go Live, Raid and Ads', 'OBS outputs, Go Live buttons, Raid Random and ads', 'Go Live'],
-    ['mod', 'shield', 'Moderation', 'Quick actions, viewer card and bans', 'Moderation'],
-    ['about', 'help', 'Help and more', 'Demo chat, help and version', 'Help'],
+    ['accounts', 'person', 'Accounts'],
+    ['layout', 'split', 'Layout and tabs'],
+    ['look', 'pencil', 'Colors and text'],
+    ['chat', 'chat', 'Chat'],
+    ['history', 'clock', 'History and recaps'],
+    ['alerts', 'bell', 'Activity and alerts'],
+    ['numbers', 'line', 'Numbers'],
+    ['live', 'stream', 'Go Live, Raid and Ads'],
+    ['mod', 'shield', 'Moderation'],
+    ['about', 'help', 'Help and more'],
   ];
-  // How the Settings home groups the pages.
-  const SHELVES = [['Your accounts', ['accounts']], ['How it looks', ['layout', 'look']], ['Chat', ['chat', 'history']], ['While you stream', ['alerts', 'numbers', 'live', 'mod']], ['', ['about']]];
+  const lastPage = () => { let g = null; try { g = localStorage.getItem('mch.setPage'); } catch { /* storage unavailable */ } return groupOf(g) ? g : settings.accounts.length ? 'layout' : 'accounts'; };
   const SECTION_GROUP = { Profiles: 'layout', 'Move things': 'layout', 'My tabs': 'layout', Clips: 'live', 'Account buttons': 'live', 'Live now': 'layout', 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', 'Gift alerts': 'alerts', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Size and layout': 'look', 'Moderation options': 'mod', 'More': 'about' };
   function wordFilterSection() {
     const box = el('textarea', { rows: 4, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from every account' }, settings.filterWords);
@@ -1096,6 +1095,7 @@
   // Opens a page, and one part of it, scrolled into view.
   function goPage(g, title) {
     group = g;
+    findText = '';
     if (title) openSections.add(title);
     panel.scrollTop = 0;
     renderPanel();
@@ -1107,52 +1107,33 @@
     if (d) { if (d.tagName === 'DETAILS') d.open = true; panel.scrollTop = Math.max(0, d.offsetTop - 8); }
   }
   const groupOf = (id) => GROUPS.find((x) => x[0] === id);
-  function settingsHome() {
+  // Beside a page: the find box and every page. A narrow dock gets a drop-down instead of the list.
+  function pageList() {
     const find = el('input', { type: 'search', class: 'setFind', placeholder: 'Find a setting', value: findText, 'aria-label': 'Find a setting', spellcheck: false });
-    find.addEventListener('input', () => { findText = find.value; renderPanel(); const f = panel.querySelector('.setFind'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
-    const kids = [head('Settings', MCH.brand()), find];
-    const q = findText.trim().toLowerCase();
-    const all = allSections();
-    if (q) {
-      const hits = all.filter(([, n]) => n.textContent.toLowerCase().includes(q) || (n.dataset.title || '').toLowerCase().includes(q));
-      hits.forEach(([, n]) => { if (n.tagName === 'DETAILS') n.open = true; });
-      if (hits.some(([g]) => g === 'look' || g === 'layout')) kids.push(sample());
-      kids.push(...(hits.length ? hits.map(([g, n]) => el('div', { class: 'setHit' }, el('button', { type: 'button', class: 'setWhere', title: 'Open this page', on: { click: () => { findText = ''; goPage(g, n.dataset.title); } } }, MCH.icon(groupOf(g)[1]), groupOf(g)[2]), n)) : [el('p', { class: 'dim' }, 'Nothing matches. Try another word.')]));
-      return kids;
-    }
-    const parts = (id) => all.filter(([g, n]) => g === id && n.tagName === 'DETAILS').map(([, n]) => n.dataset.title);
-    const tile = (id) => {
-      const [, icon, title, note] = groupOf(id), p = parts(id);
-      return el('div', { class: 'setTile' },
-        el('button', { type: 'button', class: 'setGroup', on: { click: () => goPage(id) } }, MCH.icon(icon), el('span', {}, el('b', {}, title), el('small', {}, note)), MCH.icon('down')),
-        p.length > 1 ? el('div', { class: 'setParts' }, ...p.map((t) => el('button', { type: 'button', on: { click: () => goPage(id, t) } }, t))) : '');
-    };
-    for (const [name, ids] of SHELVES) kids.push(el('div', { class: 'setShelf' }, name ? el('h3', {}, name) : '', el('div', { class: 'setGroups' }, ...ids.map(tile))));
-    return kids;
+    find.addEventListener('input', () => { findText = find.value; panel.scrollTop = 0; renderPanel(); const f = panel.querySelector('.setFind'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
+    const pick = el('select', { class: 'setPick', 'aria-label': 'Settings page' }, ...GROUPS.map(([id, , title]) => el('option', { value: id, selected: id === group }, title)));
+    pick.addEventListener('change', () => goPage(pick.value));
+    return el('nav', { class: 'setNav', 'aria-label': 'Settings pages' }, find, pick,
+      ...GROUPS.map(([id, icon, title]) => el('button', { type: 'button', class: id === group && !findText.trim() ? 'sel' : '', 'aria-current': id === group ? 'page' : null, on: { click: () => goPage(id) } }, MCH.icon(icon), title)));
   }
-  // The row of pages, to move between them without going back.
-  function pageRow() {
-    return el('nav', { class: 'setNav', 'aria-label': 'Settings pages' },
-      el('button', { type: 'button', class: 'setNavHome', title: 'All settings', on: { click: () => { group = null; panel.scrollTop = 0; renderPanel(); } } }, MCH.icon('up'), 'All'),
-      ...GROUPS.map(([id, icon, title, , short]) => el('button', { type: 'button', class: id === group ? 'sel' : '', title, 'aria-current': id === group ? 'page' : null, on: { click: () => goPage(id) } }, MCH.icon(icon), short)));
+  function found(q) {
+    const hits = allSections().filter(([, n]) => n.textContent.toLowerCase().includes(q) || (n.dataset.title || '').toLowerCase().includes(q));
+    hits.forEach(([, n]) => { if (n.tagName === 'DETAILS') n.open = true; });
+    return [hits.some(([g]) => g === 'look' || g === 'layout') ? sample() : '',
+      ...(hits.length ? hits.map(([g, n]) => el('div', { class: 'setHit' }, el('button', { type: 'button', class: 'setWhere', title: 'Open this page', on: { click: () => goPage(g, n.dataset.title) } }, MCH.icon(groupOf(g)[1]), groupOf(g)[2]), n)) : [el('p', { class: 'dim' }, 'Nothing matches. Try another word.')])];
   }
-  function groupPage() {
-    const g = groupOf(group), i = GROUPS.indexOf(g);
-    const kids = [el('div', { class: 'row head' }, el('h2', {}, MCH.icon(g[1]), g[2]), el('button', { type: 'button', on: { click: closePanel } }, 'Close'))];
-    if (group === 'look') kids.push(sample());
-    if (group === 'accounts') kids.push(el('p', { class: 'dim' }, 'Click an account for its own settings: nickname, colors, background and hidden words.'));
+  function onePage() {
     const mine = allSections().filter(([x]) => x === group).map(([, n]) => n), folds = mine.filter((n) => n.tagName === 'DETAILS');
     // A short page shows everything. A long one opens the first part, and any part opened before.
     if (folds.length <= 2) folds.forEach((n) => { n.open = true; });
-    else {
-      if (!folds.some((n) => n.open)) folds[0].open = true;
-      kids.push(el('div', { class: 'setOn' }, el('small', {}, 'On this page'), ...folds.map((n) => el('button', { type: 'button', class: n.open ? 'sel' : '', on: { click: () => goPage(group, n.dataset.title) } }, n.dataset.title)),
-        el('button', { type: 'button', class: 'setAll', on: { click: () => { folds.forEach((n) => openSections.add(n.dataset.title)); renderPanel(); } } }, 'Open all')));
-    }
-    kids.push(...mine);
-    const step = (j, dir) => { const x = GROUPS[j]; return x ? el('button', { type: 'button', class: 'setStep ' + dir, on: { click: () => goPage(x[0]) } }, el('small', {}, dir === 'prev' ? 'Previous' : 'Next'), el('b', {}, x[2])) : el('span'); };
-    kids.push(el('div', { class: 'setSteps' }, step(i - 1, 'prev'), step(i + 1, 'next')));
-    return [el('div', { class: 'setWrap' }, pageRow(), el('div', { class: 'setBody' }, ...kids))];
+    else if (!folds.some((n) => n.open)) folds[0].open = true;
+    return [group === 'look' ? sample() : '', ...mine];
+  }
+  function settingsPage() {
+    if (!group) group = lastPage();
+    try { localStorage.setItem('mch.setPage', group); } catch { /* storage unavailable */ }
+    const q = findText.trim().toLowerCase();
+    return [el('div', { class: 'setTop' }, head('Settings', MCH.brand())), el('div', { class: 'setWrap' }, pageList(), el('div', { class: 'setBody' }, ...(q ? found(q) : onePage()).filter(Boolean)))];
   }
   function renderPanel() {
     if (panel.hidden) return;
@@ -1163,10 +1144,8 @@
       if (typing && panel.contains(typing)) typing.focus(); // the helper's box is kept, so typing goes on
       return;
     }
-    panel.replaceChildren(...(group ? groupPage() : settingsHome()));
+    panel.replaceChildren(...settingsPage());
     panel.scrollTop = at;
-    const nav = panel.querySelector('.setNav'), sel = nav && nav.querySelector('.sel');
-    if (sel && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = sel.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + sel.offsetWidth / 2;
   }
 
   /* ---------- look and clean mode ---------- */
