@@ -7,6 +7,12 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.20.3:
+
+- **Tabs in their own window:** drag one tab off the tab row, or point at it and click the small arrow. Only that tab moves out. Close its window to put it back. They open again in the same place next time (Settings, Layout and tabs, Tabs in their own window).
+- **The text bar is part of Chat:** it always sits with chat and moves with it. Layouts that had it somewhere else fix themselves.
+- Moving a piece past its neighbour keeps every size, with no empty space left over.
+
 New in 0.20.2:
 
 - **Two TikTok accounts stay separate:** the dock used to give OBS's one TikTok output to both accounts, so Start on one could start the other. Each account now has its own stream. One without its own says **Set up stream** instead.

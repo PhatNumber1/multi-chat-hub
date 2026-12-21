@@ -370,7 +370,7 @@
       el('div', { class: 'ppMeta' }, logo(m.account.platform), ' ', MCH.look.platforms[m.account.platform] || m.account.platform, ' · ', today === 1 ? '1 message today' : today + ' messages today'),
       el('div', { class: 'ppActs' }, ...acts));
     const pop = el('div', { id: 'picPop', on: { click: (e) => { if (e.target === pop) close(); } } }, card);
-    document.body.append(pop);
+    (MCH.pop ? MCH.pop.body() : document.body).append(pop);
     document.addEventListener('keydown', esc);
     shut.focus();
   }
@@ -685,8 +685,8 @@
       item('View profile', () => window.open(m.account.profileUrl(m.login), '_blank', 'noopener')),
       item('View all options', () => MCH.card.open(m)));
     menu.hidden = false;
-    menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + 'px';
-    menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + 'px';
+    menu.style.left = Math.max(4, Math.min(x, menu.ownerDocument.defaultView.innerWidth - menu.offsetWidth - 4)) + 'px';
+    menu.style.top = Math.max(4, Math.min(y, menu.ownerDocument.defaultView.innerHeight - menu.offsetHeight - 4)) + 'px';
   }
   function closeMenu() { menu.hidden = true; }
   document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeMenu(); });
@@ -771,9 +771,10 @@
   let page = null;
   function openPanel(sect) { if (MCH.mod) MCH.mod.close(); group = (sect && SECTION_GROUP[sect]) || lastPage(); if (sect) openSections.add(sect); findText = ''; page = null; setTab('chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); if (sect) jumpTo(sect); }
   // t: the tab this page belongs to, if any
-  function openPage(fn, t) { if (MCH.mod) MCH.mod.close(); page = fn; setTab(t || 'chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); }
+  function openPage(fn, t) { if (t && popped(t)) { MCH.pop.page(t, fn); return; } if (MCH.mod) MCH.mod.close(); page = fn; setTab(t || 'chat'); panel.hidden = false; panel.scrollTop = 0; renderPanel(); }
   function closePanel() { panel.hidden = true; page = null; if (MCH.watch) MCH.watch.close(); if (isPage(tab)) setTab('chat'); }
-  const pageIs = (t) => !panel.hidden && !!page && tab === t;
+  const popped = (k) => !!MCH.pop && MCH.pop.has(k); // that tab is in a window of its own (js/popout.js)
+  const pageIs = (t) => (!panel.hidden && !!page && tab === t) || popped(t);
   /* tabs: Chat and Activity share the chat area; the others are pages below the tabs */
   const TABS = { chat: 'tabChat', activity: 'tabActivity', clips: 'tabClips', live: 'tabLive', stream: 'tabStream', commands: 'tabCommands', mod: 'mod' };
   // Tabs you made have a button of their own, made when needed.
@@ -799,7 +800,7 @@
       if (!TABS[k] && !mine) continue;
       const b = tabBtn(k), name = mine ? mine.name : T.names[k] || TAB_INFO[k];
       nav.append(b);
-      b.hidden = k !== 'chat' && (T.hide.includes(k) || (k === 'live' && !settings.watchOn) || (k === 'clips' && !settings.clip.on) || (moved() && MCH.layout.has(own[k] || k)));
+      b.hidden = k !== 'chat' && (T.hide.includes(k) || (k === 'live' && !settings.watchOn) || (k === 'clips' && !settings.clip.on) || (moved() && MCH.layout.has(own[k] || k)) || (!!MCH.pop && MCH.pop.hides(k)));
       b.querySelector('span').textContent = name;
       b.title = name;
       b.setAttribute('aria-label', name);
@@ -811,6 +812,7 @@
     document.body.classList.toggle('tabsBottom', bottom && !moved());
     if (tab !== 'chat' && (!TABS[tab] && !boardOf(tab) || tabBtn(tab).hidden)) setTab('chat');
     if (moved()) return;
+    if (bottom && popped('chat')) { if (nav.previousElementSibling !== $('chatWrap')) $('chatWrap').after(nav); return; }
     if (bottom && nav.nextElementSibling !== $('send')) $('send').before(nav);
     if (!bottom && nav.previousElementSibling !== $('outputs')) $('outputs').after(nav);
   }
@@ -834,7 +836,7 @@
   // Anything above the tabs that grows or shrinks moves where tab pages start.
   if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => place()); for (const id of ['top', 'alert', 'tabs']) if ($(id)) ro.observe($(id)); }
   // Chat and Activity together: side by side in a wide dock, one above the other in a tall one.
-  const splitOn = () => settings.split && !document.body.classList.contains('no-activity');
+  const splitOn = () => settings.split && !popped('activity') && !document.body.classList.contains('no-activity');
   function layout() {
     // A little give either way, so a dock right at the edge does not flip back and forth.
     const wrap = $('chatWrap'), w = wrap.clientWidth, h = wrap.clientHeight, was = document.body.classList.contains('split'), wasSide = document.body.classList.contains('sideways');
@@ -842,12 +844,12 @@
     const fits = side ? h >= (was ? 110 : 130) : h >= (was ? 245 : 275);
     const own = moved() && MCH.layout.has('act'), on = !moved() && splitOn() && fits && tab !== 'activity';
     document.body.classList.toggle('split', on);
-    document.body.classList.toggle('tab-activity', tab === 'activity' && !on && !own);
+    document.body.classList.toggle('tab-activity', tab === 'activity' && !on && !own && !popped('activity'));
     document.body.classList.toggle('sideways', on && side);
     wrap.style.setProperty('--split', Math.min(75, Math.max(20, settings.splitSize)) + '%');
     $('splitBar').hidden = !on;
     $('splitBar').setAttribute('aria-orientation', side ? 'vertical' : 'horizontal');
-    $('activity').hidden = tab !== 'activity' && !on && !own;
+    $('activity').hidden = tab !== 'activity' && !on && !own && !popped('activity');
     placeSend();
   }
   // The text bar sits under chat. With Activity beside chat it goes under the chat side only,
@@ -856,7 +858,7 @@
     const bar = $('send'), wrap = $('chatWrap'), col = $('chatCol'), up = settings.chatDir === 'top' && settings.sendSide;
     const side = document.body.classList.contains('sideways');
     document.body.classList.toggle('sendSide', side);
-    if (moved()) return;
+    if (moved() || popped('chat')) return;
     document.body.classList.toggle('sendTop', up);
     if (side) {
       if (up ? col.firstElementChild !== bar : col.lastElementChild !== bar) { if (up) col.prepend(bar); else col.append(bar); }
@@ -888,6 +890,7 @@
       el('p', { class: 'dim' }, 'Activity beside chat is set in the Activity tab’s two small buttons. You can also drag the line between them.'));
   }
   function setSplit(on) {
+    if (on && popped('activity')) MCH.pop.close('activity');
     settings.split = on;
     MCH.saveSettings();
     if (moved()) { MCH.layout.piece('act', on); if (following) toBottom(); return; }
@@ -918,6 +921,7 @@
     if (moved()) {
       const h = $('modPage').hidden && !isPage(tab) ? null : MCH.layout.pageHost();
       for (const [n, want] of [[panel, isPage(tab)], [$('modPage'), true]]) {
+        if (n !== panel && popped('mod')) continue;
         const home = want && h ? h : document.body;
         if (n.parentNode !== home) home.append(n);
         n.style.top = want && !h ? $('lay').offsetTop + 'px' : '';
@@ -926,7 +930,7 @@
     }
     const t = $('tabs'), zoom = parseFloat(document.body.style.zoom) || 1, b = t.offsetTop + t.offsetHeight, room = innerHeight / zoom - b > 280 && !settings.clean ? b : 0;
     panel.style.top = isPage(tab) ? room + 'px' : '';
-    $('modPage').style.top = room + 'px';
+    $('modPage').style.top = popped('mod') ? '' : room + 'px';
   }
   for (const t of ['chat', 'activity']) $(TABS[t]).addEventListener('click', () => { closePanel(); if (MCH.mod) MCH.mod.close(); if (MCH.card) MCH.card.close(); setTab(t); if (moved() && t === 'activity' && MCH.layout.has('act')) { setTab('chat'); MCH.layout.pointAt('act'); } else if (moved()) MCH.layout.show(t === 'activity' ? 'act' : t); });
   $('addAcct').addEventListener('click', () => MCH.accounts.add());
@@ -941,7 +945,7 @@
   }
 
   function head(title, mark) {
-    return el('div', { class: 'row head' }, el('h2', {}, mark, title), el('button', { type: 'button', on: { click: closePanel } }, 'Close'));
+    return el('div', { class: 'row head' }, el('h2', {}, mark, title), el('button', { type: 'button', on: { click: (e) => { const k = MCH.pop ? MCH.pop.of(e.currentTarget) : ''; if (k) MCH.pop.close(k); else closePanel(); } } }, 'Close'));
   }
   // Settings opens right on a page (the one you were on last). The list beside it goes to the others and the find box searches them all.
   let group = null, findText = '';
@@ -959,7 +963,7 @@
     ['about', 'help', 'Help and more'],
   ];
   const lastPage = () => { let g = null; try { g = localStorage.getItem('mch.setPage'); } catch { /* storage unavailable */ } return groupOf(g) ? g : settings.accounts.length ? 'layout' : 'accounts'; };
-  const SECTION_GROUP = { Profiles: 'layout', 'Move things': 'layout', 'My tabs': 'layout', Clips: 'live', 'Account buttons': 'live', 'Live now': 'layout', 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', 'Gift alerts': 'alerts', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Size and layout': 'look', 'Moderation options': 'mod', 'More': 'about' };
+  const SECTION_GROUP = { Profiles: 'layout', 'Move things': 'layout', 'My tabs': 'layout', 'Tabs in their own window': 'layout', Clips: 'live', 'Account buttons': 'live', 'Live now': 'layout', 'Go Live': 'live', 'Raid Random': 'live', Ads: 'live', 'Moderator page': 'mod', 'Viewer card': 'mod', 'Word filter': 'chat', 'Pinned messages': 'chat', 'Chat direction': 'chat', 'Chat options': 'chat', 'Activity feed': 'alerts', 'Activity look': 'alerts', 'What shows, per platform': 'alerts', 'Big alerts': 'alerts', 'Quick buttons': 'alerts', Sound: 'alerts', 'Keep and clear': 'alerts', 'Account numbers': 'numbers', 'Today’s numbers': 'numbers', 'End buttons': 'live', 'Raid history': 'live', 'Gift alerts': 'alerts', Themes: 'look', 'Saved colors': 'look', 'Chat history': 'history', 'Stream recaps': 'history', 'Top layout': 'layout', 'TikTok numbers': 'numbers', 'Tabs': 'layout', 'Show / hide': 'layout', 'Clean mode hides': 'layout', 'Stats mode': 'layout', Colors: 'look', Themes: 'look', Font: 'look', 'Size and layout': 'look', 'Moderation options': 'mod', 'More': 'about' };
   function wordFilterSection() {
     const box = el('textarea', { rows: 4, maxLength: 4000, spellcheck: false, 'aria-label': 'Words hidden from every account' }, settings.filterWords);
     box.addEventListener('change', () => { settings.filterWords = box.value; MCH.saveSettings(); renderPanel(); });
@@ -1053,7 +1057,7 @@
     if (MCH.layout) put('layout', MCH.layout.settingsSection());
     if (MCH.boxes) put('layout', MCH.boxes.layoutSection());
     if (MCH.boards) put('layout', MCH.boards.settingsSection());
-    put('layout', tabsSection());
+    put('layout', tabsSection()); if (MCH.pop) put('layout', MCH.pop.settingsSection());
     if (MCH.watch) put('layout', MCH.watch.settingsSection());
     for (const s of lookSections()) put(SECTION_GROUP[s.dataset.title] || 'look', s);
     if (MCH.pins) put('chat', MCH.pins.settingsSection());
@@ -1136,6 +1140,7 @@
     return [el('div', { class: 'setTop' }, head('Settings', MCH.brand())), el('div', { class: 'setWrap' }, pageList(), el('div', { class: 'setBody' }, ...(q ? found(q) : onePage()).filter(Boolean)))];
   }
   function renderPanel() {
+    if (MCH.pop) MCH.pop.render();
     if (panel.hidden) return;
     const at = panel.scrollTop, typing = panel.contains(document.activeElement) ? document.activeElement : null;
     if (page) {
@@ -1315,5 +1320,7 @@
   setTab(settings.tabs.start);
   // Moving or refitting chat never loses your place at the newest message.
   const stick = (fn) => { const was = following; fn(); if (was) { following = true; toBottom(); showJump(); } };
-  MCH.app = { stick, place, relayout: () => { layout(); arrangeTabs(); fit(true); }, pageIs, sample, form, arrangeTabs, tiktokMod, TT_PRODUCER, filterOf, setSplit, words, badges, canPin, accounts, ask, toast, form, act, openPanel, openPage, closePanel, renderPanel, renderTop, head, logo, section, openSections, color, backRow, setTab, event, status, boot, add, drop, emit, cfgOf, label, boxes, setClean, punish, customTimeout, history: () => log, searchFor, applyShown, applyLook };
+  // Chat went to another window, or its window changed size: back to the newest message, unless you had scrolled up.
+  const bottom = (sure) => { if (sure) following = true; if (following) { toBottom(); showJump(); } };
+  MCH.app = { stick, bottom, isFollowing: () => following, place, relayout: () => { layout(); arrangeTabs(); fit(true); }, pageIs, sample, form, arrangeTabs, tiktokMod, TT_PRODUCER, filterOf, setSplit, words, badges, canPin, accounts, ask, toast, form, act, openPanel, openPage, closePanel, renderPanel, renderTop, head, logo, section, openSections, color, backRow, setTab, event, status, boot, add, drop, emit, cfgOf, label, boxes, setClean, punish, customTimeout, history: () => log, searchFor, applyShown, applyLook };
 })();

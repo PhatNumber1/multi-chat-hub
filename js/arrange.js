@@ -6,8 +6,8 @@
   const { toast, label, section, boxes } = MCH.app;
   const core = MCH.layCore, $ = (id) => document.getElementById(id), body = document.body;
   const lay = $('lay'), park = $('park'), panel = $('panel'), modPage = $('modPage');
-  const NAMES = { live: 'Go Live buttons', all: 'Totals', accts: 'All accounts in one piece', tabs: 'Tabs', chat: 'Chat', act: 'Activity', send: 'Text bar', watch: 'Watch list', clips: 'Clips' };
-  const PARTS = { live: ['live', 'outputs'], all: ['overall'], accts: ['stats'], tabs: ['tabs'], chat: ['search', 'results', 'chatWrap'], act: ['activity'], send: ['send', 'raid'], watch: ['watch'] };
+  const NAMES = { live: 'Go Live buttons', all: 'Totals', accts: 'All accounts in one piece', tabs: 'Tabs', chat: 'Chat', act: 'Activity', watch: 'Watch list', clips: 'Clips' };
+  const PARTS = { live: ['live', 'outputs'], all: ['overall'], accts: ['stats'], tabs: ['tabs'], chat: ['search', 'results', 'chatWrap', 'send', 'raid'], act: ['activity'], watch: ['watch'] };
   const LIST = ['chat', 'act', 'watch', 'clips']; // these fill the space left and move with the mouse wheel; the rest are as tall as they need
   const MIN = 0.55, LOW = 0.4;
   const HOME = ['live', 'act', 'watch']; // until you move these they stay in their usual place
@@ -20,6 +20,9 @@
   const on = () => was;
   const ids = () => (was && V ? core.leaves(V) : []);
   const has = (id) => ids().includes(id);
+  // Parts that are in a window of their own right now (js/popout.js). The text bar goes along with chat.
+  const popped = (k) => !!MCH.pop && MCH.pop.has(k);
+  const gone = (name) => (name === 'activity' && popped('activity')) || ((name === 'send' || name === 'raid') && popped('chat'));
 
   /* ---------- the parts ---------- */
   const homes = new Map(), hosts = new Map();
@@ -33,17 +36,23 @@
   // Each part leaves a marker where it was, so it can go straight back.
   function take(name) {
     const n = find(name);
+    if (gone(name)) return null;
     if (name === 'raid' && n.parentNode && n.parentNode.id === 'raidSlot') return null; // it goes with the text bar
     if (!homes.has(name)) { const m = document.createComment(name); n.before(m); homes.set(name, m); }
     return n;
   }
-  function back(name) { const m = homes.get(name), n = find(name); if (m && n) { m.replaceWith(n); homes.delete(name); } }
-  const nodes = (id) => (PARTS[id] ? PARTS[id].map(take).filter(Boolean) : [host(id)]);
+  function back(name) { if (gone(name)) return; const m = homes.get(name), n = find(name); if (m && n) { m.replaceWith(n); homes.delete(name); } }
+  function nodes(id) {
+    if (!PARTS[id]) return [host(id)];
+    const l = PARTS[id].map(take).filter(Boolean), bar = l.indexOf(REF.send);
+    if (bar > 0 && settings.chatDir === 'top' && settings.sendSide) l.unshift(...l.splice(bar)); // newest at the top: the text bar can go above chat
+    return l;
+  }
   function pagesHome() { for (const p of [panel, modPage]) if (lay.contains(p)) body.append(p); }
   function restore() {
     pagesHome();
-    for (const [name, m] of homes) { const n = find(name); if (n && !(name === 'raid' && n.parentNode && n.parentNode.id === 'raidSlot')) m.replaceWith(n); else m.remove(); }
-    homes.clear();
+    for (const [name, m] of homes) { if (gone(name)) continue; const n = find(name); if (n && !(name === 'raid' && n.parentNode && n.parentNode.id === 'raidSlot')) m.replaceWith(n); else m.remove(); }
+    for (const name of [...homes.keys()]) if (!gone(name)) homes.delete(name);
     lay.replaceChildren();
     lay.hidden = true;
     body.classList.remove('moved', 'actPiece', 'watchPiece');
@@ -56,7 +65,7 @@
   // The first layout is measured from what is on the screen now, so nothing else changes when one piece is moved.
   const seen = (n) => !!n && n.getClientRects().length > 0 && n.offsetHeight > 4;
   function startTree() {
-    const L = core.L, box = (n) => n.getBoundingClientRect(), out = [], mid = [], col = $('chatCol'), chat = $('chatBox'), act = find('activity');
+    const L = core.L, box = (n) => n.getBoundingClientRect(), out = [], mid = [], away = popped('chat'), col = away ? $('popNote') : $('chatCol'), chat = away ? col : $('chatBox'), act = find('activity');
     const cards = [...document.querySelectorAll('#stats .bxCards > [data-acct]')].filter(seen);
     if (seen(find('overall'))) out.push([box(find('overall')).top, L('all')]);
     if (cards.length) {
@@ -67,7 +76,7 @@
     else settings.layout.hide = boxes().map((x) => 'a:' + x.id);
     const split = body.classList.contains('split') && seen(act), side = split && body.classList.contains('sideways');
     mid.push([box(chat).top, L('chat')]);
-    for (const id of ['tabs', 'send']) if (seen($(id))) (side && col.contains($(id)) ? mid : out).push([box($(id)).top, L(id)]);
+    if (seen($('tabs'))) (side && col.contains($('tabs')) ? mid : out).push([box($('tabs')).top, L('tabs')]);
     const sort = (l) => l.sort((x, y) => x[0] - y[0]).map((x) => x[1]);
     let main = mid.length > 1 ? { d: 'col', k: sort(mid) } : mid[0][1];
     if (split) {
@@ -93,7 +102,8 @@
   function view() {
     let t = copy(settings.layout.t);
     const bs = boxes(), known = (id) => (id.startsWith('a:') ? bs.some((a) => a.id === id.slice(2)) : NAMES[id] || settings.boards.some((b) => b.id === id));
-    for (const id of core.leaves(t)) if (!known(id)) t = core.cut(t, id);
+    // The text bar was a piece of its own once. It is part of Chat now.
+    for (const id of core.leaves(t)) if (!known(id) || (id === 'act' && popped('activity'))) t = core.cut(t, id);
     t = core.clean(t);
     let l = core.leaves(t);
     if (!l.includes('accts')) {
@@ -133,11 +143,13 @@
   function render(n) {
     if (!n.k) return pane(n);
     const box = el('div', { class: 'n ' + n.d + (flat(n) ? ' fix' : '') });
+    // Shares that add up to less than one would leave a gap.
+    const sum = n.k.reduce((t, k) => t + (k.s || 1), 0), up = sum < 1 ? 1 / sum : 1;
     n.k.forEach((k, i) => {
       if (i) { const v = el('div', { class: 'div' }); v.addEventListener('pointerdown', (e) => size(e, n, i, box)); box.append(v); }
       const c = render(k);
       if (k.px && n.d === 'col') c.dataset.fx = c.style.flex = '0 1 ' + k.px + 'px';
-      else if (k.s && (n.d === 'row' || !flat(k))) c.style.flex = k.s + ' 1 0';
+      else if (k.s && (n.d === 'row' || !flat(k))) c.style.flex = k.s * up + ' 1 0';
       box.append(c);
     });
     return box;
@@ -166,15 +178,14 @@
     for (const id of Object.keys(PARTS)) if (!l.includes(id)) { if (HOME.includes(id) && (id !== 'live' || !settings.layout.hide.includes(id))) PARTS[id].forEach(back); else park.append(...nodes(id)); }
     for (const [id, h] of hosts) if (!l.includes(id)) h.remove();
     lay.replaceChildren(render(V));
-    // The text bar's lists open away from the edge it is near.
-    const sp = lay.querySelector('.pane[data-id=send]');
     busy = false;
     MCH.app.relayout();
     MCH.boxes.draw(true);
     MCH.watch.draw();
     MCH.boards.draw(true);
     fit();
-    if (sp) { const r = sp.getBoundingClientRect(); body.classList.toggle('sendTop', r.top + r.height / 2 < innerHeight / 2); }
+    // The text bar's lists open away from the edge it is near.
+    if (lay.contains(REF.send)) { const r = REF.send.getBoundingClientRect(); body.classList.toggle('sendTop', r.top + r.height / 2 < innerHeight / 2); }
     MCH.app.place();
     for (const [s, y] of at) { const n = document.querySelector(s); if (n) n.scrollTop = y; }
     if (f && f.isConnected && f !== document.activeElement) f.focus({ preventScroll: true });
@@ -183,7 +194,7 @@
   /* ---------- never a scrollbar: shrink until it all fits ---------- */
   const big = (e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1;
   // An account's box keeps its overflow to itself, so it is asked separately.
-  const over = (e) => big(e) || (e !== lay && [...e.querySelectorAll('.bxCard, .bxCardHead, #send > form')].some(big));
+  const over = (e) => big(e) || (e !== lay && [...e.querySelectorAll('.bxCard, .bxCardHead, form')].some(big));
   function best(set, bad, lo) {
     set(1);
     if (!bad()) return 1;
@@ -194,7 +205,7 @@
     set(a);
     return a;
   }
-  const insides = () => [...lay.querySelectorAll('.pane:not(.list) > .in')];
+  const insides = () => [...lay.querySelectorAll('.pane:not(.list) > .in, .in-chat > #send')];
   function inner() {
     let ok = true;
     for (const e of insides()) { best((z) => { e.style.zoom = z === 1 ? '' : z; }, () => over(e), MIN); if (over(e)) ok = false; }
@@ -310,7 +321,7 @@
   function missing() {
     const l = core.leaves(was ? V : startTree()), here = { live: !settings.layout.hide.includes('live'), watch: body.classList.contains('watching') };
     return [...Object.keys(NAMES), ...boxes().map((x) => 'a:' + x.id), ...settings.boards.map((b) => b.id)]
-      .filter((id) => !l.includes(id) && !here[id] && !(id.startsWith('a:') && l.includes('accts')));
+      .filter((id) => !l.includes(id) && !here[id] && !(id === 'act' && popped('activity')) && !(id.startsWith('a:') && l.includes('accts')));
   }
   // A click on the little handle: what else can be done with that piece.
   function openMenu(p) {
@@ -330,10 +341,10 @@
   document.addEventListener('keydown', (e) => { if (menu && e.key === 'Escape') menuOff(); });
 
   /* ---------- which piece is under the pointer ---------- */
-  const NORMAL = [['#overall', 'all'], ['#tabs', 'tabs'], ['#send', 'send'], ['#activity', 'act'], ['#chatBox, #pins', 'chat'], ['#stats', 'accts']];
+  const NORMAL = [['#overall', 'all'], ['#tabs', 'tabs'], ['#activity', 'act'], ['#chatBox, #pins, #send, #popNote', 'chat'], ['#stats', 'accts']];
   const one = (id, n) => ({ id, ids: [id], n });
   function at(t) {
-    if (!t || !t.closest || t.closest('#panel, #modPage, #card, #dialog, #layMenu')) return null;
+    if (!t || !t.closest || t.ownerDocument !== document || t.closest('#panel, #modPage, #card, #dialog, #layMenu')) return null;
     let q = t.closest('#watch');
     if (q && !has('watch')) return one('watch', q);
     q = t.closest('#live, #outputs');
@@ -341,13 +352,13 @@
     if (was) { q = t.closest('#lay .pane'); return q ? { id: q.dataset.id, ids: q.dataset.g.split(' '), n: q } : null; }
     q = t.closest('#stats .bxCards > [data-acct]');
     if (q) return one('a:' + q.dataset.acct, q);
-    for (const [s, id] of NORMAL) if ((q = t.closest(s)) && !(id === 'accts' && q.querySelector('.bxCards'))) return one(id, id === 'chat' ? $('chatBox') : q);
+    for (const [s, id] of NORMAL) if ((q = t.closest(s)) && !(id === 'accts' && q.querySelector('.bxCards'))) return one(id, id === 'chat' ? popped('chat') ? $('popNote') : $('chatBox') : q);
     return null;
   }
   function targets() {
     if (was) return [...lay.querySelectorAll('.pane')].map((n) => ({ id: n.dataset.id, ids: n.dataset.g.split(' '), n }));
     const cards = [...document.querySelectorAll('#stats .bxCards > [data-acct]')].map((n) => one('a:' + n.dataset.acct, n));
-    return [...cards, ...NORMAL.filter(([, id]) => id !== 'accts' || !cards.length).map(([s, id]) => one(id, document.querySelector(s.split(',')[0])))].filter((p) => seen(p.n));
+    return [...cards, ...NORMAL.filter(([, id]) => id !== 'accts' || !cards.length).map(([s, id]) => one(id, id === 'chat' && popped('chat') ? $('popNote') : document.querySelector(s.split(',')[0])))].filter((p) => p.n && p.n.ownerDocument === document && seen(p.n));
   }
   function area() {
     if (was) return lay.getBoundingClientRect();
@@ -427,7 +438,7 @@
     return { to, side, r };
   }
   // Boxes, totals, tabs and buttons can be dragged by any part of them. Chat and lists only by the handle, so text can still be picked.
-  const NOT = 'input, select, textarea, a, label, .div, .pickList, .emoteBox, #raid, [role=slider], [role=dialog]';
+  const NOT = 'input, select, textarea, a, label, .div, .pickList, .emoteBox, #raid, [role=slider], [role=dialog], #tabs .tab, #tabPop'; // a tab drags out by itself (js/popout.js)
   document.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || !can() || dragging || !ev.target.closest) return;
     const t = ev.target, tb = t.closest('[data-stk]'), handle = t === grip || !!t.closest('.wsGrip'), p = t === grip ? hot : at(t);
@@ -490,13 +501,19 @@
     settings.layout.hide = settings.layout.hide.filter((x) => !list.includes(x));
     if (list.includes('act')) settings.split = true;
     V = core.move(V, list, drop.to === 'act' && !core.leaves(V).includes('act') ? 'chat' : drop.to, drop.side, front, list[0] === 'watch' ? 0.28 : 0);
-    // The text bar goes along when Chat leaves it alone beside something else.
-    const alone = (n) => !!n.k && ((n.d === 'row' && n.k.some((k) => k.id === 'send')) || n.k.some(alone));
-    if (list.includes('chat') && alone(V)) V = core.move(V, ['send'], 'chat', 'bottom', 'send');
     store();
     MCH.app.arrangeTabs();
     toast(name + ' moved.', undo);
   }
+
+  /* ---------- a tab goes to its own window, and comes back ---------- */
+  const PARTOF = { chat: ['send', 'raid'], activity: ['activity'] };
+  function leave(k) { for (const n of PARTOF[k] || []) take(n); } // leaves a marker, so it can come back
+  function comeBack(k, piece) {
+    for (const n of PARTOF[k] || []) back(n);
+    if (k === 'activity' && piece && settings.layout.on && !core.leaves(settings.layout.t).includes('act')) { redo(); add('act'); }
+  }
+  function redo() { drawn = ''; apply(); }
 
   /* ---------- pages, settings ---------- */
   // Tab pages open where Chat is, when there is room for them. Otherwise they cover the pieces.
@@ -516,7 +533,7 @@
       el('div', { class: 'row left' }, hist.length ? b('Undo the last change', redo(undo)) : '', was || settings.layout.on ? b('Back to the normal layout', redo(normal)) : ''),
       el('p', { class: 'dim' }, 'To hide a part or bring one back, click its handle.'));
   }
-  MCH.layout = { on, has, host, apply, fit, can, dense, normal, show, pointAt, piece, hide, forget, pageHost, settingsSection, tree: () => copy(V) };
+  MCH.layout = { leave, back: comeBack, redo, on, has, host, apply, fit, can, dense, normal, show, pointAt, piece, hide, forget, pageHost, settingsSection, tree: () => copy(V) };
   body.classList.toggle('layLock', !!settings.layout.lock);
   apply();
   MCH.app.arrangeTabs();

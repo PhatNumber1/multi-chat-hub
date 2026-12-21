@@ -10,6 +10,14 @@
       localStorage.setItem('mch.reset', id);
     }
   } catch { /* storage unavailable */ }
+  // Clicks and keys that parts of the dock listen for everywhere also count in a tab's own window (js/popout.js).
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    const heard = new Set(), more = new Set(), add = document.addEventListener.bind(document), drop = document.removeEventListener.bind(document);
+    const each = (fn) => { for (const d of more) { if (d.defaultView) fn(d); else more.delete(d); } };
+    document.addEventListener = (t, fn, o) => { add(t, fn, o); if (t === 'click' || t === 'keydown') { heard.add([t, fn, o]); each((d) => d.addEventListener(t, fn, o)); } };
+    document.removeEventListener = (t, fn, o) => { drop(t, fn, o); for (const h of heard) if (h[0] === t && h[1] === fn) heard.delete(h); each((d) => d.removeEventListener(t, fn, o)); };
+    MCH.onDoc = (d) => { more.add(d); for (const [t, fn, o] of heard) d.addEventListener(t, fn, o); };
+  }
   // All chat text goes in through textContent, never as HTML.
   MCH.el = function (tag, props, ...kids) {
     const n = document.createElement(tag);

@@ -196,7 +196,7 @@
       c.path ? el('small', {}, c.path) : '', c.vert && (c.path || c.vpath) ? el('small', {}, c.vpath || 'Vertical clip saved too') : '', c.tw ? el('small', {}, 'Twitch clip made too') : '', ...bad.map((t) => el('small', { class: 'warnText' }, t + '.')),
       el('div', { class: 'row left' }, fileOf(c) ? b('Play', () => openFile(c, 'play')) : '', c.path && c.vpath && !settings.demo ? b('Play vertical', () => openFile(c, 'play', true)) : '', fileOf(c) ? b('Open folder', () => openFile(c, 'folder')) : '',
         c.url ? b('Edit Twitch clip', () => window.open(c.url, '_blank', 'noopener')) : '', b('Close', shut)));
-    document.body.append(p);
+    (MCH.pop ? MCH.pop.body() : document.body).append(p);
     clearTimeout(popTimer);
     popTimer = setTimeout(shut, 9000);
   }

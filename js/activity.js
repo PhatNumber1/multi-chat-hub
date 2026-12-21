@@ -350,7 +350,7 @@
     const focus = view.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') || document.activeElement.textContent : null;
     const oldFeed = view.querySelector('.actFeed'), at = oldFeed ? oldFeed.scrollTop : 0, kids = [];
     const stick = settings.actOrder === 'bottom' && (!oldFeed || oldFeed.scrollHeight - oldFeed.scrollTop - oldFeed.clientHeight < 40);
-    const pull = alone ? [] : [tool('split', settings.split ? 'Show Activity only in its own tab' : 'Show Activity beside chat', () => MCH.app.setSplit(!settings.split), settings.split, 'Beside chat'), tool('popout', 'Pull Activity out into its own window', pullOut, null, 'Pull out')];
+    const pull = alone || (MCH.pop && MCH.pop.has('activity')) ? [] : [tool('split', settings.split ? 'Show Activity only in its own tab' : 'Show Activity beside chat', () => MCH.app.setSplit(!settings.split), settings.split, 'Beside chat'), tool('popout', 'Pull Activity out into its own window', pullOut, null, 'Pull out')];
     if (settings.actTotals) {
       kids.push(el('div', { class: 'actToday' }, el('div', { class: 'actTodayHead' }, MCH.icon('clock'), el('span', {}, 'Today on every account'), el('span', { class: 'actPull' }, ...pull)),
         el('div', { class: 'actTiles' }, ...[['personPlus', T.follows, 'new followers'], ['star', T.subs, 'new subs'], ['gift', T.gifts, 'gifts'], ['bits', T.bits, 'bits'], ['gem', T.coins, 'diamonds'], ['people', T.raids, 'raids']].map(([i, v, w]) => el('span', { class: 'bxTile' }, MCH.icon(i), el('b', {}, short(v)), el('small', {}, w))))));
@@ -424,8 +424,7 @@
     if (MCH.app.toast) MCH.app.toast('Activity cleared');
   }
   function pullOut() {
-    const w = window.open('activity.html', 'mchActivity', 'popup,width=420,height=720');
-    MCH.app.toast(w ? 'Activity is in its own window. To keep it in OBS, use Docks > Multi Chat Hub Activity.' : 'In OBS, open the Docks menu and tick Multi Chat Hub Activity.');
+    MCH.pop.open('activity');
   }
   // Another window changed the saved feed.
   let newest = '';

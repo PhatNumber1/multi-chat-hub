@@ -115,7 +115,8 @@
   /* ---------- checking ---------- */
   // With Move things the list can be a piece of its own instead of a side of chat.
   const piece = () => !!MCH.layout && MCH.layout.on() && MCH.layout.has('watch');
-  const wanted = () => !document.hidden && settings.watchOn && (tabOpen || settings.watchStrip !== 'off' || piece());
+  const out = () => !!MCH.pop && MCH.pop.has('live'); // Live now in its own window
+  const wanted = () => (settings.watchOn && out()) || !document.hidden && settings.watchOn && (tabOpen || settings.watchStrip !== 'off' || piece());
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(tick, ms); }
   function tick() { if (wanted()) check(); schedule(settings.watchEvery * 60000); }
   // Demo chat shows made-up streams, so the tab and the watch list can be tried.
@@ -516,7 +517,7 @@
 
   tabBtn.addEventListener('click', openTab);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted() && Date.now() - lastCheck > settings.watchEvery * 60000) check(); });
-  MCH.watch = { open: openTab, settingsSection, draw, close: () => { tabOpen = false; }, check };
+  MCH.watch = { open: openTab, settingsSection, draw, close: () => { tabOpen = out(); }, check };
   schedule(6000);
   const was = MCH.onSettings;
   MCH.onSettings = (...a) => { if (was) was(...a); if (dataDemo !== isDemo()) { sameMode(); schedule(500); } };

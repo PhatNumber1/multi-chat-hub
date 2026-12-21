@@ -60,7 +60,18 @@
     return n;
   }
   // Moves pieces: takes them out, then puts them down together.
+  // Past a neighbour in the same row or column it only changes places, so every piece keeps its size.
+  function swap(n, ids, to, side) {
+    if (!n || !n.k) return false;
+    const d = side === 'left' || side === 'right' ? 'row' : side === 'top' || side === 'bottom' ? 'col' : '', is = (k, id) => k.id === id || (!!k.g && k.g.includes(id));
+    const i = n.k.findIndex((k) => leaves(k).length === ids.length && !k.k && ids.every((id) => is(k, id))), j = n.k.findIndex((k) => is(k, to));
+    if (n.d !== d || i < 0 || j < 0 || i === j) return n.k.some((k) => swap(k, ids, to, side));
+    const [x] = n.k.splice(i, 1), at = n.k.findIndex((k) => is(k, to));
+    n.k.splice(at + (side === 'right' || side === 'bottom' ? 1 : 0), 0, x);
+    return true;
+  }
   function move(tree, ids, to, side, on, share) {
+    if (to && swap(tree, ids, to, side)) return clean(tree);
     let t = tree;
     for (const id of ids) t = cut(t, id);
     t = clean(t);

@@ -84,3 +84,7 @@ test('a row dropped into a row keeps the sizes of the others', () => {
   assert.equal(t.k[0].s, 7);
   assert.ok(Math.abs(t.k[1].s + t.k[2].s - 3) < 1e-9);
 });
+test('moving past a neighbour in the same row keeps every size', () => {
+  const row = { d: 'row', k: [{ id: 'watch', s: 0.28 }, { id: 'chat', s: 0.36 }, { id: 'act', s: 0.36 }] };
+  assert.deepEqual(plain(C.move(row, ['chat'], 'act', 'right')), { d: 'row', k: [{ id: 'watch', s: 0.28 }, { id: 'act', s: 0.36 }, { id: 'chat', s: 0.36 }] });
+});

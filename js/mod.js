@@ -307,7 +307,7 @@
     if (!list.includes(current)) { current = list[0] || null; chat = shield = null; if (current) refresh(); }
     const at = page.scrollTop, typing = document.activeElement && document.activeElement.classList.contains('qaFind');
     const kids = [el('div', { class: 'row head' }, el('h2', {}, editing ? 'Add quick actions' : 'Quick actions'), el('span', { class: 'headBtns' },
-      el('button', { type: 'button', class: editing ? 'primary' : '', on: { click: () => { editing = !editing; draw(); } } }, editing ? 'Done' : 'Edit'), el('button', { type: 'button', on: { click: close } }, 'Close')))];
+      el('button', { type: 'button', class: editing ? 'primary' : '', on: { click: () => { editing = !editing; draw(); } } }, editing ? 'Done' : 'Edit'), el('button', { type: 'button', on: { click: () => { if (out()) MCH.pop.close('mod'); else close(); } } }, 'Close')))];
     if (!current) {
       kids.push(el('p', {}, 'Sign in to Twitch to use this page.'), el('button', { type: 'button', class: 'primary', on: { click: () => openPanel() } }, 'Open settings'));
       page.replaceChildren(...kids);
@@ -360,18 +360,18 @@
     return section('Moderator page', ...kids);
   }
 
+  const out = () => !!MCH.pop && MCH.pop.has('mod'); // in its own window
   function show() {
-    document.getElementById('panel').hidden = true;
-    MCH.app.setTab('mod');
+    if (!out()) { document.getElementById('panel').hidden = true; MCH.app.setTab('mod'); }
     page.hidden = false;
     draw();
     refresh();
     clearInterval(timer);
     timer = setInterval(refresh, 15000); // only while the page is open
   }
-  function close() { if (!page.hidden) MCH.app.setTab('chat'); page.hidden = true; clearInterval(timer); load++; }
+  function close() { if (out()) return; if (!page.hidden) MCH.app.setTab('chat'); page.hidden = true; clearInterval(timer); load++; }
   if (!settings.modNewDone) { settings.modHidden = [...new Set(settings.modHidden.concat(['ad30', 'ad60', 'ad120', 'ad150', 'ad180', 'sponsor', 'discount', 'stopraids', 'queue']))]; settings.modNewDone = true; MCH.saveSettings(); }
-  btn.addEventListener('click', () => (page.hidden ? show() : close()));
+  btn.addEventListener('click', () => (out() ? MCH.pop.focus('mod') : page.hidden ? show() : close()));
   // A connection can report status often; redraw only when something shown here changed.
   let sig = '';
   function update() {
@@ -395,5 +395,5 @@
     if (id === 'slow' && Number(opt) && !c.slow_mode) { await mode(a, 'Slow mode is on', { slow_mode: true, slow_mode_wait_time: Number(opt) }); return; }
     await t.run(a, c);
   }
-  MCH.mod = { update, close, settingsSection, runTile, direct, groups: GROUPS };
+  MCH.mod = { update, show, close, settingsSection, runTile, direct, groups: GROUPS };
 })();
