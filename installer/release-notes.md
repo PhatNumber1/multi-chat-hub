@@ -7,6 +7,10 @@
 
 The installer is not signed, so Windows may show a warning. It was built by GitHub from the source in this repository.
 
+New in 0.20.4:
+
+- **Every new follower gets their own row** in Activity, instead of being grouped together. You can turn grouping back on in Settings, Activity and alerts.
+
 New in 0.20.3:
 
 - **Tabs in their own window:** drag one tab off the tab row, or point at it and click the small arrow. Only that tab moves out. Close its window to put it back. They open again in the same place next time (Settings, Layout and tabs, Tabs in their own window).

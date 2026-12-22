@@ -308,7 +308,7 @@
   }
   // Follows that come in together, on one account, within 2 minutes, are one row.
   function grouped(rows) {
-    if (!settings.actGroup) return rows.map((e) => [e]);
+    if (!settings.actJoin) return rows.map((e) => [e]);
     const out = [];
     for (const e of rows) {
       const g = out[out.length - 1];
@@ -478,7 +478,7 @@
     const select = (label, key, opts, after) => { const s2 = el('select', { 'aria-label': label }, ...Object.entries(opts).map(([v, t]) => el('option', { value: v, selected: String(settings[key]) === v }, t))); s2.addEventListener('change', () => { settings[key] = /^\d+$/.test(s2.value) ? Number(s2.value) : s2.value; save2(); if (after) after(); }); return el('label', { class: 'pickRow' }, el('span', {}, label), s2); };
     const num = (label, k) => { const i = el('input', { type: 'number', min: 0, max: 1000000, value: settings.actBig[k], 'aria-label': label, class: 'numBox' }); i.addEventListener('change', () => { const v = Math.max(0, Math.round(Number(i.value) || 0)); settings.actBig[k] = v; i.value = v; save2(); }); return el('label', { class: 'numRow' }, el('span', {}, label), i); };
     const look = section('Activity look', pickLook('cards', 'Cards', 'Big rows with the amount on the right and quick buttons'), pickLook('compact', 'Compact list', 'One line each, fits the most'), pickLook('big', 'Big alerts only', 'Only gifts, subs and raids over your limits below'),
-      check('Today’s totals at the top', 'actTotals'), check('Top supporters (3 people)', 'actTop'), check('Group follows that come in together', 'actGroup', 'Within 2 minutes, as one row'), check('Mark new ones with NEW', 'actNew'),
+      check('Today’s totals at the top', 'actTotals'), check('Top supporters (3 people)', 'actTop'), check('Group follows that come in together', 'actJoin', 'Within 2 minutes, as one row. Off: everyone gets their own row'), check('Mark new ones with NEW', 'actNew'),
       select('Newest', 'actOrder', { top: 'At the top', bottom: 'At the bottom' }),
       check('Platform tabs at the top', 'actPlatTabs', 'All, Twitch, TikTok, Kick and YouTube, to split Activity up by platform.'),
       select('Filters', 'actMulti', { many: 'Click several to combine them', one: 'One at a time' }),
